@@ -19,6 +19,8 @@ jobs:
       - uses: home-assistant/actions/hassfest@master
 
   hacs:
+    # Die HACS-Prüfung lehnt private Repos grundsätzlich ab.
+    if: ${{ !github.event.repository.private }}
     runs-on: ubuntu-latest
     steps:
       - uses: hacs/action@main
