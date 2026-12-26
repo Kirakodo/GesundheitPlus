@@ -231,6 +231,7 @@ async def async_setup_verlauf(hass: HomeAssistant) -> None:
                "gaben": _gaben(d.get("gaben")) if art == "dosis" else [],
                "tage": (d.get("tage") or "").strip() if art == "dosis" else "",
                "notiz": (d.get("notiz") or "").strip()[:500], "quelle": "manuell"}
+        await takt()  # ein gerade erst angelegtes Medikament ist sonst noch unbekannt
         if name not in v.medis:
             raise ServiceValidationError(f"Unbekanntes Medikament: {name}")
         if pid:

@@ -1161,6 +1161,178 @@
           "description": "An: jemand anderes. Aus: eigene Wiegung."
         }
       }
+    },
+    "dosis_verlauf": {
+      "name": "Dosisverlauf lesen",
+      "description": "Alle Dosisänderungen je Medikament."
+    },
+    "dosis_eintragen": {
+      "name": "Dosisänderung eintragen",
+      "description": "Neue Dosis, Pause oder Absetzen mit Datum eintragen (Datum in der Zukunft = geplant).",
+      "fields": {
+        "name": {
+          "name": "Medikament",
+          "description": "Name des Medikaments."
+        },
+        "ab": {
+          "name": "Gilt ab",
+          "description": "Erster Tag."
+        },
+        "art": {
+          "name": "Art",
+          "description": "Neue Dosis, Pause oder abgesetzt."
+        },
+        "gaben": {
+          "name": "Einnahmen",
+          "description": "Liste aus Uhrzeit und Dosis."
+        },
+        "tage": {
+          "name": "Wochentage",
+          "description": "Leer = täglich."
+        },
+        "notiz": {
+          "name": "Notiz",
+          "description": "Freier Text."
+        },
+        "id": {
+          "name": "Eintrag",
+          "description": "Kennung eines vorhandenen Eintrags, um ihn zu ändern."
+        }
+      }
+    },
+    "dosis_loeschen": {
+      "name": "Dosisänderung löschen",
+      "description": "Einen Eintrag aus dem Dosisverlauf entfernen.",
+      "fields": {
+        "id": {
+          "name": "Eintrag",
+          "description": "Kennung aus dosis_verlauf."
+        }
+      }
+    },
+    "einstellungen": {
+      "name": "Einstellungen lesen",
+      "description": "Alle Einstellungen für die Einstellungsseite von Gesundheit+."
+    },
+    "medikament_speichern": {
+      "name": "Medikament speichern",
+      "description": "Ein Medikament anlegen (person) oder ändern (id). Nur die angegebenen Felder ändern sich.",
+      "fields": {
+        "id": {
+          "name": "Medikament",
+          "description": "Kennung aus einstellungen."
+        },
+        "person": {
+          "name": "Person",
+          "description": "Kennung der Person bei einem neuen Medikament."
+        },
+        "bedarf": {
+          "name": "Bei Bedarf",
+          "description": "Neues Medikament ohne feste Zeiten."
+        },
+        "name": {
+          "name": "Name",
+          "description": "Name des Medikaments."
+        },
+        "dosierung": {
+          "name": "Dosierung",
+          "description": "z. B. 50mg."
+        },
+        "zeiten": {
+          "name": "Einnahmezeiten",
+          "description": "z. B. 08:00, 20:00."
+        },
+        "wochentage": {
+          "name": "Wochentage",
+          "description": "täglich, Mo-Fr oder Mo, Mi, Fr."
+        },
+        "frueher": {
+          "name": "Früher bestätigen",
+          "description": "Minuten vorher."
+        },
+        "verpasst_nach": {
+          "name": "Verpasst nach",
+          "description": "Minuten danach."
+        },
+        "max_tage": {
+          "name": "Grenze Tage im Monat",
+          "description": "0 = keine Grenze."
+        },
+        "max_tag": {
+          "name": "Grenze Einnahmen am Tag",
+          "description": "0 = keine Grenze."
+        },
+        "aktiv": {
+          "name": "Erinnerungen",
+          "description": "Aus = pausiert."
+        }
+      }
+    },
+    "medikament_loeschen": {
+      "name": "Medikament löschen",
+      "description": "Ein Medikament entfernen. Bisherige Einnahmen bleiben gespeichert.",
+      "fields": {
+        "id": {
+          "name": "Medikament",
+          "description": "Kennung aus einstellungen."
+        }
+      }
+    },
+    "messwert_speichern": {
+      "name": "Messwert einstellen",
+      "description": "Erfassen und Erinnerung eines Messwerts.",
+      "fields": {
+        "person": {
+          "name": "Person",
+          "description": "Kennung der Person."
+        },
+        "key": {
+          "name": "Messwert",
+          "description": "weight, waist oder blood_pressure."
+        },
+        "erfassen": {
+          "name": "Erfassen",
+          "description": "Messwert anzeigen."
+        },
+        "erinnerung": {
+          "name": "Erinnerung",
+          "description": "An oder aus."
+        },
+        "zeit": {
+          "name": "Uhrzeit",
+          "description": "Uhrzeit der Erinnerung."
+        },
+        "wochentage": {
+          "name": "Wochentage",
+          "description": "Tage der Erinnerung."
+        }
+      }
+    },
+    "person_speichern": {
+      "name": "Person einstellen",
+      "description": "Erinnerungsverhalten, Geräte und Körpergröße.",
+      "fields": {
+        "person": {
+          "name": "Person",
+          "description": "Kennung der Person."
+        },
+        "optionen": {
+          "name": "Optionen",
+          "description": "Erinnerungsverhalten."
+        },
+        "geraete": {
+          "name": "Geräte",
+          "description": "Empfänger der Erinnerungen."
+        },
+        "weitergeben_an": {
+          "name": "Weitergeben an",
+          "description": "Empfänger bei Nichtreaktion."
+        },
+        "groesse": {
+          "name": "Größe",
+          "description": "Körpergröße in cm."
+        }
+      }
     }
   },
   "device": {

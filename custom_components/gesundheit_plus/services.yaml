@@ -209,105 +209,138 @@ export_measurements:
   fields: *measurement_fields
 
 dosis_verlauf:
-  name: Dosisverlauf lesen
-  description: Alle Dosisänderungen je Medikament.
 dosis_eintragen:
-  name: Dosisänderung eintragen
-  description: Neue Dosis, Pause oder Absetzen mit Datum eintragen (Datum in der Zukunft = geplant).
   fields:
     name:
-      name: Medikament
-      description: Name des Medikaments.
       required: true
       selector:
         text:
     ab:
-      name: Gilt ab
-      description: Erster Tag.
       required: true
       selector:
         date:
     art:
-      name: Art
-      description: Neue Dosis, Pause oder abgesetzt.
       required: true
       selector:
         select:
-          options: ["dosis", "pause", "abgesetzt"]
+          options:
+          - dosis
+          - pause
+          - abgesetzt
     gaben:
-      name: Einnahmen
-      description: Liste aus Uhrzeit und Dosis.
       example: '[{"zeit": "08:00", "dosis": "50mg"}]'
       selector:
         object:
     tage:
-      name: Wochentage
-      description: Leer = täglich.
       selector:
         text:
     notiz:
-      name: Notiz
-      description: Freier Text.
       selector:
         text:
     id:
-      name: Eintrag
-      description: Kennung eines vorhandenen Eintrags, um ihn zu ändern.
       selector:
         text:
 dosis_loeschen:
-  name: Dosisänderung löschen
-  description: Einen Eintrag aus dem Dosisverlauf entfernen.
   fields:
     id:
-      name: Eintrag
-      description: Kennung aus dosis_verlauf.
       required: true
       selector:
         text:
 einstellungen:
-  name: Einstellungen lesen
-  description: Alle Einstellungen für die Einstellungsseite von Gesundheit+.
 medikament_speichern:
-  name: Medikament speichern
-  description: Ein Medikament anlegen (person) oder ändern (id). Nur die angegebenen Felder ändern sich.
   fields:
-    id: {name: Medikament, description: Kennung aus einstellungen, selector: {text: }}
-    person: {name: Person, description: Kennung der Person bei einem neuen Medikament, selector: {text: }}
-    bedarf: {name: Bei Bedarf, description: Neues Medikament ohne feste Zeiten, selector: {boolean: }}
-    name: {name: Name, description: Name des Medikaments, selector: {text: }}
-    dosierung: {name: Dosierung, description: z. B. 50mg, selector: {text: }}
-    zeiten: {name: Einnahmezeiten, description: "z. B. 08:00, 20:00", selector: {text: }}
-    wochentage: {name: Wochentage, description: "täglich, Mo-Fr oder Mo, Mi, Fr", selector: {text: }}
-    frueher: {name: Früher bestätigen, description: Minuten vorher, selector: {number: {min: 0, max: 720}}}
-    verpasst_nach: {name: Verpasst nach, description: Minuten danach, selector: {number: {min: 5, max: 1440}}}
-    max_tage: {name: Grenze Tage im Monat, description: 0 = keine Grenze, selector: {number: {min: 0, max: 31}}}
-    max_tag: {name: Grenze Einnahmen am Tag, description: 0 = keine Grenze, selector: {number: {min: 0, max: 24}}}
-    aktiv: {name: Erinnerungen, description: Aus = pausiert, selector: {boolean: }}
+    id:
+      selector:
+        text:
+    person:
+      selector:
+        text:
+    bedarf:
+      selector:
+        boolean:
+    name:
+      selector:
+        text:
+    dosierung:
+      selector:
+        text:
+    zeiten:
+      selector:
+        text:
+    wochentage:
+      selector:
+        text:
+    frueher:
+      selector:
+        number:
+          min: 0
+          max: 720
+    verpasst_nach:
+      selector:
+        number:
+          min: 5
+          max: 1440
+    max_tage:
+      selector:
+        number:
+          min: 0
+          max: 31
+    max_tag:
+      selector:
+        number:
+          min: 0
+          max: 24
+    aktiv:
+      selector:
+        boolean:
 medikament_loeschen:
-  name: Medikament löschen
-  description: Ein Medikament entfernen. Bisherige Einnahmen bleiben gespeichert.
   fields:
-    id: {name: Medikament, description: Kennung aus einstellungen, required: true, selector: {text: }}
+    id:
+      required: true
+      selector:
+        text:
 messwert_speichern:
-  name: Messwert einstellen
-  description: Erfassen und Erinnerung eines Messwerts.
   fields:
-    person: {name: Person, description: Kennung der Person, required: true, selector: {text: }}
-    key: {name: Messwert, description: "weight, waist oder blood_pressure", required: true, selector: {text: }}
-    erfassen: {name: Erfassen, description: Messwert anzeigen, selector: {boolean: }}
-    erinnerung: {name: Erinnerung, description: An oder aus, selector: {boolean: }}
-    zeit: {name: Uhrzeit, description: Uhrzeit der Erinnerung, selector: {time: }}
-    wochentage: {name: Wochentage, description: Tage der Erinnerung, selector: {text: }}
+    person:
+      required: true
+      selector:
+        text:
+    key:
+      required: true
+      selector:
+        text:
+    erfassen:
+      selector:
+        boolean:
+    erinnerung:
+      selector:
+        boolean:
+    zeit:
+      selector:
+        time:
+    wochentage:
+      selector:
+        text:
 person_speichern:
-  name: Person einstellen
-  description: Erinnerungsverhalten, Geräte und Körpergröße.
   fields:
-    person: {name: Person, description: Kennung der Person, required: true, selector: {text: }}
-    optionen: {name: Optionen, description: Erinnerungsverhalten, selector: {object: }}
-    geraete: {name: Geräte, description: Empfänger der Erinnerungen, selector: {object: }}
-    weitergeben_an: {name: Weitergeben an, description: Empfänger bei Nichtreaktion, selector: {object: }}
-    groesse: {name: Größe, description: Körpergröße in cm, selector: {number: {min: 50, max: 250}}}
+    person:
+      required: true
+      selector:
+        text:
+    optionen:
+      selector:
+        object:
+    geraete:
+      selector:
+        object:
+    weitergeben_an:
+      selector:
+        object:
+    groesse:
+      selector:
+        number:
+          min: 50
+          max: 250
 schmerz_eintragen:
   fields:
     person: {selector: {text: }}

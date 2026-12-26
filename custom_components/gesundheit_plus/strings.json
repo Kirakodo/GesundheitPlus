@@ -1161,6 +1161,178 @@
           "description": "On: someone else. Off: your own."
         }
       }
+    },
+    "dosis_verlauf": {
+      "name": "Get dose timeline",
+      "description": "All dose changes per medication."
+    },
+    "dosis_eintragen": {
+      "name": "Add dose change",
+      "description": "Add a new dose, a break or a stop with its date (a future date is planned).",
+      "fields": {
+        "name": {
+          "name": "Medication",
+          "description": "Name of the medication."
+        },
+        "ab": {
+          "name": "Valid from",
+          "description": "First day."
+        },
+        "art": {
+          "name": "Type",
+          "description": "New dose (dosis), break (pause) or stopped (abgesetzt)."
+        },
+        "gaben": {
+          "name": "Intakes",
+          "description": "List of time and dose."
+        },
+        "tage": {
+          "name": "Weekdays",
+          "description": "Empty = daily."
+        },
+        "notiz": {
+          "name": "Note",
+          "description": "Free text."
+        },
+        "id": {
+          "name": "Entry",
+          "description": "Id of an existing entry to change it."
+        }
+      }
+    },
+    "dosis_loeschen": {
+      "name": "Delete dose change",
+      "description": "Remove an entry from the dose timeline.",
+      "fields": {
+        "id": {
+          "name": "Entry",
+          "description": "Id from the dose timeline."
+        }
+      }
+    },
+    "einstellungen": {
+      "name": "Get settings",
+      "description": "All settings for the Gesundheit+ settings page."
+    },
+    "medikament_speichern": {
+      "name": "Save medication",
+      "description": "Create (person) or change (id) a medication. Only the given fields change.",
+      "fields": {
+        "id": {
+          "name": "Medication",
+          "description": "Id from the settings action."
+        },
+        "person": {
+          "name": "Person",
+          "description": "Id of the person for a new medication."
+        },
+        "bedarf": {
+          "name": "On demand",
+          "description": "New medication without fixed times."
+        },
+        "name": {
+          "name": "Name",
+          "description": "Name of the medication."
+        },
+        "dosierung": {
+          "name": "Dosage",
+          "description": "For example 50 mg."
+        },
+        "zeiten": {
+          "name": "Times",
+          "description": "For example 08:00, 20:00."
+        },
+        "wochentage": {
+          "name": "Weekdays",
+          "description": "täglich (daily), Mo-Fr or Mo, Mi, Fr (German short names)."
+        },
+        "frueher": {
+          "name": "Confirm early",
+          "description": "Minutes before."
+        },
+        "verpasst_nach": {
+          "name": "Missed after",
+          "description": "Minutes after."
+        },
+        "max_tage": {
+          "name": "Limit of days per month",
+          "description": "0 = no limit."
+        },
+        "max_tag": {
+          "name": "Limit of intakes per day",
+          "description": "0 = no limit."
+        },
+        "aktiv": {
+          "name": "Reminders",
+          "description": "Off = paused."
+        }
+      }
+    },
+    "medikament_loeschen": {
+      "name": "Delete medication",
+      "description": "Remove a medication. Previous intakes stay stored.",
+      "fields": {
+        "id": {
+          "name": "Medication",
+          "description": "Id from the settings action."
+        }
+      }
+    },
+    "messwert_speichern": {
+      "name": "Set up measurement",
+      "description": "Tracking and reminder of a measurement.",
+      "fields": {
+        "person": {
+          "name": "Person",
+          "description": "Id of the person."
+        },
+        "key": {
+          "name": "Measurement",
+          "description": "weight, waist or blood_pressure."
+        },
+        "erfassen": {
+          "name": "Track",
+          "description": "Show the measurement."
+        },
+        "erinnerung": {
+          "name": "Reminder",
+          "description": "On or off."
+        },
+        "zeit": {
+          "name": "Time",
+          "description": "Time of the reminder."
+        },
+        "wochentage": {
+          "name": "Weekdays",
+          "description": "Days of the reminder."
+        }
+      }
+    },
+    "person_speichern": {
+      "name": "Set up person",
+      "description": "Reminder behaviour, devices and height.",
+      "fields": {
+        "person": {
+          "name": "Person",
+          "description": "Id of the person."
+        },
+        "optionen": {
+          "name": "Options",
+          "description": "Reminder behaviour."
+        },
+        "geraete": {
+          "name": "Devices",
+          "description": "Recipients of the reminders."
+        },
+        "weitergeben_an": {
+          "name": "Escalate to",
+          "description": "Recipients if nobody reacts."
+        },
+        "groesse": {
+          "name": "Height",
+          "description": "Height in cm."
+        }
+      }
     }
   },
   "device": {

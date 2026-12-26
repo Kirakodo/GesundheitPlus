@@ -14,10 +14,19 @@
 // Version und Fingerabdruck stehen in der Adresse; die beiden Zusatzdateien bekommen dieselbe
 const GP_ADRESSE = new URL(import.meta.url);
 const GP_VERSION = GP_ADRESSE.searchParams.get('v') || '';
-import('./gesundheit-verlauf.js' + GP_ADRESSE.search);
-import('./gesundheit-einstellungen.js' + GP_ADRESSE.search);
 
-function gpDefinieren(name, klasse) { if (!customElements.get(name)) customElements.define(name, klasse); }
+// Home Assistant tauscht beim Start das Verzeichnis der Elemente aus. Was vorher angemeldet wird, ist danach
+// unbekannt, deshalb erst warten, bis die Oberfläche selbst angemeldet ist.
+const gpBereit = new Promise(function (fertig) {
+  (function sehen() { if (window.customElements.get('home-assistant')) fertig(); else setTimeout(sehen, 30); })();
+});
+function gpDefinieren(name, klasse) {
+  gpBereit.then(function () { if (!window.customElements.get(name)) window.customElements.define(name, klasse); });
+}
+gpBereit.then(function () {
+  import('./gesundheit-verlauf.js' + GP_ADRESSE.search);
+  import('./gesundheit-einstellungen.js' + GP_ADRESSE.search);
+});
 // Erster Teil der Adresse: das Dashboard, auf dem die Karte gerade liegt
 function gpBasis() { return '/' + location.pathname.split('/')[1]; }
 function gpDienst(hass, service, daten) {

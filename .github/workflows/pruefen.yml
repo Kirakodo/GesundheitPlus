@@ -1,0 +1,51 @@
+name: Prüfen
+
+on:
+  push:
+  pull_request:
+  schedule:
+    - cron: "27 4 * * 1"
+  workflow_dispatch:
+  workflow_call:
+
+permissions:
+  contents: read
+
+jobs:
+  hassfest:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v5
+      - uses: home-assistant/actions/hassfest@master
+
+  hacs:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: hacs/action@main
+        with:
+          category: integration
+
+  tests:
+    name: Tests
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v5
+      - uses: actions/setup-python@v6
+        with:
+          python-version: "3.14"
+      - run: pip install pytest-homeassistant-custom-component pytest-xdist ruff
+      - name: Pakete passend zu Home Assistant
+        run: |
+          python - <<'PY' > pakete.txt
+          import json
+          from importlib.resources import files
+          teile = files("homeassistant") / "components"
+          pakete = {"aiousbwatcher"}
+          for name in ("bluetooth", "usb", "recorder", "mobile_app", "camera", "conversation"):
+              pakete.update(json.loads((teile / name / "manifest.json").read_text()).get("requirements", []))
+          print("\n".join(sorted(pakete)))
+          PY
+          pip install -c "$(python -c "from importlib.resources import files; print(files('homeassistant') / 'package_constraints.txt')")" -r pakete.txt
+      - run: ruff check .
+      - run: for f in custom_components/gesundheit_plus/www/*.js; do node --check "$f"; done
+      - run: python -m pytest -q -n auto --show-capture=no -p no:logging
