@@ -29,6 +29,14 @@ gpBereit.then(function () {
 });
 // Erster Teil der Adresse: das Dashboard, auf dem die Karte gerade liegt
 function gpBasis() { return '/' + location.pathname.split('/')[1]; }
+// Dosisverlauf öffnen. Die Karte kann auf jedem Dashboard liegen, die Statistik gibt es nur im Dashboard von Gesundheit+.
+const gpEigene = new Set();
+window.gesundheitPlusVerlauf = function () {
+  const p = (gpQuellenStand || []).find(function (x) { return x.dashboard; });
+  const basis = gpEigene.has(gpBasis()) ? gpBasis() : '/' + (p ? p.dashboard : 'gesundheit-plus');
+  history.pushState(null, '', basis + '/statistik#medikamente');
+  window.dispatchEvent(new CustomEvent('location-changed'));
+};
 function gpDienst(hass, service, daten) {
   return hass.callWS({ type: 'call_service', domain: 'gesundheit_plus', service: service, service_data: daten || {}, return_response: true });
 }
@@ -182,6 +190,7 @@ function gpDiagrammeUmziehen(views, ziel) {
 class GesundheitPlusStrategy {
   static async generate(config, hass) {
     config = config || {};
+    gpEigene.add(gpBasis());
     let cfg, personen;
     try {
       const r = await Promise.all([hass.callWS({ type: 'gesundheit_plus/dashboard' }), hass.callWS({ type: 'gesundheit_plus/quellen' })]);
@@ -393,8 +402,7 @@ class GesundheitFaelligCard extends HTMLElement {
       const p = this._phasen[m.name];
       this._dienst('gesundheit_plus', 'dosis_eintragen', { name: m.name, art: 'abgesetzt', ab: p.ab, id: p.id }, m.name + ': als abgesetzt eingetragen');
     } else if (akt === 'verlauf') {
-      history.pushState(null, '', gpBasis() + '/statistik#medikamente');
-      window.dispatchEvent(new CustomEvent('location-changed'));
+      window.gesundheitPlusVerlauf();
     } else if (akt === 'alle_nehmen' || akt === 'alle_nachtragen') {
       this._offen = {}; this._offen['*'] = akt; this._render();
     } else if (akt === 'alle_nehmen_ja') {

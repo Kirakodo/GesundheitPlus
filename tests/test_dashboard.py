@@ -126,7 +126,7 @@ async def test_websocket_update(hass: HomeAssistant, berlin, phone_calls, hass_w
     assert (await client.receive_json())["type"] == "event"
 
 
-async def test_reminder_link(hass: HomeAssistant, berlin, phone_calls) -> None:
+async def test_reminder_link(hass: HomeAssistant, berlin, phone_calls, hass_ws_client) -> None:
     """The link in measurement reminders uses the dashboard path from the options."""
     hass.config.language = "de"
     entry = await _setup_person(hass, None)
@@ -134,6 +134,10 @@ async def test_reminder_link(hass: HomeAssistant, berlin, phone_calls) -> None:
     hass.config_entries.async_update_entry(entry, options={"dashboard": "mein-dash"})
     await hass.async_block_till_done()
     assert body_url(hass, entry.entry_id) == "/mein-dash/anna-koerper"
+    # cards on other dashboards use the same path
+    client = await hass_ws_client(hass)
+    await client.send_json_auto_id({"type": "gesundheit_plus/quellen"})
+    assert (await client.receive_json())["result"]["personen"][0]["dashboard"] == "mein-dash"
 
 
 def _cards(config: dict) -> list[dict]:

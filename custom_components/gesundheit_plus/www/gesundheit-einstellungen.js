@@ -328,7 +328,7 @@ class GesundheitEinstellungen extends HTMLElement {
     } else if (a === 'nachtragen') { const m = alle.find((x) => x.id === f.id); this._tun(() => this._dienst('mark_taken', { entity_id: m.status, scheduled: f.verpasst }, false), m.name + ': nachgetragen', f); }
     else if (a === 'opt_speichern') this._optSpeichern();
     else if (a === 'opt_weg') { this._opt = null; this._zeichnen(); }
-    else if (a === 'verlauf') { history.pushState(null, '', '/' + location.pathname.split('/')[1] + '/statistik#medikamente'); window.dispatchEvent(new CustomEvent('location-changed')); }
+    else if (a === 'verlauf') window.gesundheitPlusVerlauf();
   }
 }
 ['_p', '_phasen', '_heute', '_fehler', '_form', '_opt', '_laeuft', '_reiter', '_altAuf'].forEach((k) => Object.defineProperty(GesundheitEinstellungen.prototype, k, { get() { return this._s[k]; }, set(v) { this._s[k] = v; } }));

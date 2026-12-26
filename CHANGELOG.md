@@ -1,5 +1,13 @@
 # Changelog
 
+## 3.0.1
+
+- „Dosisverlauf ansehen“ führt auch von anderen Dashboards aus zur Statistik von Gesundheit+
+
+---
+
+- "Show dose history" now also opens the Gesundheit+ statistics from other dashboards
+
 ## 3.0.0
 
 Erste öffentliche Version. / First public version.

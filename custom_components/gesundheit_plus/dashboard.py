@@ -360,10 +360,15 @@ def _view_paths(managers: list[ReminderManager]) -> dict[str, str]:
     return paths
 
 
+def _dashboard_path(hass: HomeAssistant, entry_id: str) -> str:
+    """URL path of the person's Gesundheit+ dashboard."""
+    entry = hass.config_entries.async_get_entry(entry_id)
+    return (entry.options.get(CONF_DASHBOARD) if entry else None) or DEFAULT_DASHBOARD
+
+
 def body_url(hass: HomeAssistant, entry_id: str) -> str:
     """URL of a person's body view (opened from the measurement reminder)."""
-    entry = hass.config_entries.async_get_entry(entry_id)
-    dashboard = (entry.options.get(CONF_DASHBOARD) if entry else None) or DEFAULT_DASHBOARD
+    dashboard = _dashboard_path(hass, entry_id)
     path = _view_paths(_active_managers(hass)).get(entry_id)
     if path is None:
         return f"/{dashboard}"
@@ -1414,6 +1419,7 @@ def card_sources(hass: HomeAssistant, user: User) -> list[dict[str, Any]]:
                 "id": manager.entry_id,
                 "name": manager.person,
                 "user_id": manager.user_id,
+                "dashboard": _dashboard_path(hass, manager.entry_id),
                 "entitaeten": {k: v for k, v in found.items() if v},
             }
         )
