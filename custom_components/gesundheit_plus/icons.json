@@ -1,0 +1,458 @@
+{
+  "entity": {
+    "binary_sensor": {
+      "due": {
+        "default": "mdi:pill-off",
+        "state": {
+          "on": "mdi:pill"
+        }
+      },
+      "any_due": {
+        "default": "mdi:bell-check",
+        "state": {
+          "on": "mdi:bell-ring"
+        }
+      },
+      "weight_due": {
+        "default": "mdi:bell-check",
+        "state": {
+          "on": "mdi:bell-ring"
+        }
+      },
+      "waist_due": {
+        "default": "mdi:bell-check",
+        "state": {
+          "on": "mdi:bell-ring"
+        }
+      },
+      "blood_pressure_due": {
+        "default": "mdi:bell-check",
+        "state": {
+          "on": "mdi:bell-ring"
+        }
+      },
+      "limit_reached": {
+        "default": "mdi:check-circle-outline",
+        "state": {
+          "on": "mdi:alert"
+        }
+      }
+    },
+    "button": {
+      "taken": {
+        "default": "mdi:check-circle"
+      },
+      "snooze": {
+        "default": "mdi:alarm-snooze"
+      },
+      "skip": {
+        "default": "mdi:skip-next-circle"
+      },
+      "delete_medication": {
+        "default": "mdi:delete"
+      },
+      "add_medication": {
+        "default": "mdi:plus-circle"
+      },
+      "weight_save": {
+        "default": "mdi:content-save"
+      },
+      "waist_save": {
+        "default": "mdi:content-save"
+      },
+      "blood_pressure_save": {
+        "default": "mdi:content-save"
+      },
+      "add_on_demand": {
+        "default": "mdi:plus-circle"
+      },
+      "correct_dose": {
+        "default": "mdi:calendar-check"
+      }
+    },
+    "calendar": {
+      "doses": {
+        "default": "mdi:calendar-check"
+      }
+    },
+    "sensor": {
+      "status": {
+        "default": "mdi:pill",
+        "state": {
+          "scheduled": "mdi:clock-outline",
+          "due": "mdi:bell-ring",
+          "snoozed": "mdi:alarm-snooze",
+          "taken": "mdi:check-circle",
+          "missed": "mdi:close-circle",
+          "skipped": "mdi:skip-next-circle",
+          "paused": "mdi:pause-circle"
+        }
+      },
+      "next_dose": {
+        "default": "mdi:clock-start"
+      },
+      "last_taken": {
+        "default": "mdi:history"
+      },
+      "adherence_7d": {
+        "default": "mdi:chart-arc"
+      },
+      "adherence_30d": {
+        "default": "mdi:chart-arc"
+      },
+      "streak": {
+        "default": "mdi:fire"
+      },
+      "open_today": {
+        "default": "mdi:pill-multiple"
+      },
+      "taken_today": {
+        "default": "mdi:check-all"
+      },
+      "missed_today": {
+        "default": "mdi:close-octagon"
+      },
+      "skipped_today": {
+        "default": "mdi:skip-next"
+      },
+      "bmi": {
+        "default": "mdi:human"
+      },
+      "bmi_category": {
+        "default": "mdi:human"
+      },
+      "whtr": {
+        "default": "mdi:human-handsdown"
+      },
+      "whtr_category": {
+        "default": "mdi:human-handsdown"
+      },
+      "weight_last": {
+        "default": "mdi:scale-bathroom"
+      },
+      "weight_last_measured": {
+        "default": "mdi:clock-check-outline"
+      },
+      "weight_change_7d": {
+        "default": "mdi:delta"
+      },
+      "weight_change_30d": {
+        "default": "mdi:delta"
+      },
+      "weight_trend": {
+        "default": "mdi:chart-line"
+      },
+      "weight_trend_direction": {
+        "default": "mdi:trending-neutral",
+        "state": {
+          "rising": "mdi:trending-up",
+          "falling": "mdi:trending-down"
+        }
+      },
+      "waist_last": {
+        "default": "mdi:tape-measure"
+      },
+      "waist_last_measured": {
+        "default": "mdi:clock-check-outline"
+      },
+      "waist_change_7d": {
+        "default": "mdi:delta"
+      },
+      "waist_change_30d": {
+        "default": "mdi:delta"
+      },
+      "waist_trend": {
+        "default": "mdi:chart-line"
+      },
+      "waist_trend_direction": {
+        "default": "mdi:trending-neutral",
+        "state": {
+          "rising": "mdi:trending-up",
+          "falling": "mdi:trending-down"
+        }
+      },
+      "blood_pressure_last": {
+        "default": "mdi:heart-pulse"
+      },
+      "blood_pressure_last_measured": {
+        "default": "mdi:clock-check-outline"
+      },
+      "blood_pressure_category": {
+        "default": "mdi:heart-pulse"
+      },
+      "systolic_last": {
+        "default": "mdi:arrow-up-bold"
+      },
+      "systolic_average_7d": {
+        "default": "mdi:approximately-equal"
+      },
+      "systolic_change_7d": {
+        "default": "mdi:delta"
+      },
+      "systolic_change_30d": {
+        "default": "mdi:delta"
+      },
+      "systolic_trend": {
+        "default": "mdi:chart-line"
+      },
+      "systolic_trend_direction": {
+        "default": "mdi:trending-neutral",
+        "state": {
+          "rising": "mdi:trending-up",
+          "falling": "mdi:trending-down"
+        }
+      },
+      "diastolic_last": {
+        "default": "mdi:arrow-down-bold"
+      },
+      "diastolic_average_7d": {
+        "default": "mdi:approximately-equal"
+      },
+      "diastolic_change_7d": {
+        "default": "mdi:delta"
+      },
+      "diastolic_change_30d": {
+        "default": "mdi:delta"
+      },
+      "diastolic_trend": {
+        "default": "mdi:chart-line"
+      },
+      "diastolic_trend_direction": {
+        "default": "mdi:trending-neutral",
+        "state": {
+          "rising": "mdi:trending-up",
+          "falling": "mdi:trending-down"
+        }
+      },
+      "pulse_last": {
+        "default": "mdi:heart-pulse"
+      },
+      "pulse_average_7d": {
+        "default": "mdi:approximately-equal"
+      },
+      "pulse_change_7d": {
+        "default": "mdi:delta"
+      },
+      "pulse_change_30d": {
+        "default": "mdi:delta"
+      },
+      "pulse_trend": {
+        "default": "mdi:chart-line"
+      },
+      "pulse_trend_direction": {
+        "default": "mdi:trending-neutral",
+        "state": {
+          "rising": "mdi:trending-up",
+          "falling": "mdi:trending-down"
+        }
+      },
+      "intakes_month": {
+        "default": "mdi:calendar-month"
+      },
+      "intake_days_month": {
+        "default": "mdi:calendar-check"
+      },
+      "intakes_previous_month": {
+        "default": "mdi:calendar-arrow-left"
+      },
+      "intakes_30d": {
+        "default": "mdi:calendar-range"
+      },
+      "intakes_today": {
+        "default": "mdi:calendar-today"
+      },
+      "last_intake": {
+        "default": "mdi:history"
+      },
+      "schmerz": {
+        "default": "mdi:emoticon-sick-outline"
+      }
+    },
+    "switch": {
+      "reminders": {
+        "default": "mdi:bell",
+        "state": {
+          "off": "mdi:bell-off"
+        }
+      },
+      "weight_reminder": {
+        "default": "mdi:bell",
+        "state": {
+          "off": "mdi:bell-off"
+        }
+      },
+      "waist_reminder": {
+        "default": "mdi:bell",
+        "state": {
+          "off": "mdi:bell-off"
+        }
+      },
+      "blood_pressure_reminder": {
+        "default": "mdi:bell",
+        "state": {
+          "off": "mdi:bell-off"
+        }
+      },
+      "track_weight": {
+        "default": "mdi:scale-bathroom"
+      },
+      "track_waist": {
+        "default": "mdi:tape-measure"
+      },
+      "track_blood_pressure": {
+        "default": "mdi:heart-pulse"
+      },
+      "app_nachrichten": {
+        "default": "mdi:cellphone-message",
+        "state": {
+          "off": "mdi:cellphone-off"
+        }
+      }
+    },
+    "text": {
+      "cfg_name": {
+        "default": "mdi:pill"
+      },
+      "cfg_times": {
+        "default": "mdi:clock-outline"
+      },
+      "cfg_dosage": {
+        "default": "mdi:scale-balance"
+      },
+      "cfg_weekdays": {
+        "default": "mdi:calendar-week"
+      },
+      "new_name": {
+        "default": "mdi:pill"
+      },
+      "new_times": {
+        "default": "mdi:clock-plus-outline"
+      },
+      "new_dosage": {
+        "default": "mdi:scale-balance"
+      },
+      "weight_reminder_weekdays": {
+        "default": "mdi:calendar-week"
+      },
+      "waist_reminder_weekdays": {
+        "default": "mdi:calendar-week"
+      },
+      "blood_pressure_reminder_weekdays": {
+        "default": "mdi:calendar-week"
+      },
+      "new_on_demand_name": {
+        "default": "mdi:pill"
+      },
+      "new_on_demand_dosage": {
+        "default": "mdi:scale-balance"
+      }
+    },
+    "number": {
+      "cfg_early_minutes": {
+        "default": "mdi:clock-start"
+      },
+      "cfg_late_minutes": {
+        "default": "mdi:clock-end"
+      },
+      "height": {
+        "default": "mdi:human-male-height"
+      },
+      "weight_input": {
+        "default": "mdi:scale-bathroom"
+      },
+      "waist_input": {
+        "default": "mdi:tape-measure"
+      },
+      "systolic_input": {
+        "default": "mdi:arrow-up-bold"
+      },
+      "diastolic_input": {
+        "default": "mdi:arrow-down-bold"
+      },
+      "pulse_input": {
+        "default": "mdi:heart-pulse"
+      },
+      "cfg_max_days_per_month": {
+        "default": "mdi:calendar-alert"
+      },
+      "cfg_max_per_day": {
+        "default": "mdi:alert-circle-outline"
+      }
+    },
+    "time": {
+      "weight_reminder_time": {
+        "default": "mdi:clock-outline"
+      },
+      "waist_reminder_time": {
+        "default": "mdi:clock-outline"
+      },
+      "blood_pressure_reminder_time": {
+        "default": "mdi:clock-outline"
+      }
+    },
+    "select": {
+      "missed_dose": {
+        "default": "mdi:calendar-alert"
+      }
+    }
+  },
+  "services": {
+    "mark_taken": {
+      "service": "mdi:check-circle"
+    },
+    "snooze": {
+      "service": "mdi:alarm-snooze"
+    },
+    "skip": {
+      "service": "mdi:skip-next-circle"
+    },
+    "get_history": {
+      "service": "mdi:history"
+    },
+    "export_history": {
+      "service": "mdi:file-delimited"
+    },
+    "add_measurement": {
+      "service": "mdi:plus-circle"
+    },
+    "delete_measurement": {
+      "service": "mdi:delete"
+    },
+    "get_measurements": {
+      "service": "mdi:scale-bathroom"
+    },
+    "export_measurements": {
+      "service": "mdi:file-export"
+    },
+    "log_intake": {
+      "service": "mdi:check-circle"
+    },
+    "delete_intake": {
+      "service": "mdi:delete"
+    },
+    "get_intakes": {
+      "service": "mdi:history"
+    },
+    "export_intakes": {
+      "service": "mdi:file-delimited"
+    },
+    "schmerz_eintragen": {
+      "service": "mdi:emoticon-sick-outline"
+    },
+    "schmerz_eintraege": {
+      "service": "mdi:notebook-outline"
+    },
+    "schmerz_loeschen": {
+      "service": "mdi:delete"
+    },
+    "wiegungen": {
+      "service": "mdi:scale-bathroom"
+    },
+    "wiegung_loeschen": {
+      "service": "mdi:delete"
+    },
+    "wiegung_zuordnen": {
+      "service": "mdi:account-switch"
+    }
+  }
+}

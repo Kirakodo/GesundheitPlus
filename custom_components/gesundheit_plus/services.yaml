@@ -1,0 +1,336 @@
+mark_taken:
+  fields:
+    entity_id:
+      required: true
+      selector:
+        entity:
+          integration: gesundheit_plus
+    taken_at:
+      required: false
+      selector:
+        datetime:
+    scheduled:
+      required: false
+      selector:
+        datetime:
+
+log_intake:
+  fields:
+    entity_id:
+      required: true
+      selector:
+        entity:
+          integration: gesundheit_plus
+    taken_at:
+      required: false
+      selector:
+        datetime:
+
+delete_intake:
+  fields:
+    entity_id:
+      required: true
+      selector:
+        entity:
+          integration: gesundheit_plus
+    intake_id:
+      required: false
+      selector:
+        text:
+
+get_intakes:
+  fields: &intake_fields
+    config_entry_id:
+      required: false
+      selector:
+        config_entry:
+          integration: gesundheit_plus
+    entity_id:
+      required: false
+      selector:
+        entity:
+          integration: gesundheit_plus
+    start:
+      required: false
+      selector:
+        datetime:
+    end:
+      required: false
+      selector:
+        datetime:
+
+export_intakes:
+  fields: *intake_fields
+
+snooze:
+  fields:
+    entity_id:
+      required: true
+      selector:
+        entity:
+          integration: gesundheit_plus
+    minutes:
+      required: false
+      selector:
+        number:
+          min: 1
+          max: 720
+          unit_of_measurement: min
+          mode: box
+
+skip:
+  fields:
+    entity_id:
+      required: true
+      selector:
+        entity:
+          integration: gesundheit_plus
+
+get_history:
+  fields: &history_fields
+    config_entry_id:
+      required: false
+      selector:
+        config_entry:
+          integration: gesundheit_plus
+    entity_id:
+      required: false
+      selector:
+        entity:
+          integration: gesundheit_plus
+    start:
+      required: false
+      selector:
+        datetime:
+    end:
+      required: false
+      selector:
+        datetime:
+    status:
+      required: false
+      selector:
+        select:
+          multiple: true
+          translation_key: status
+          options:
+            - taken
+            - missed
+            - skipped
+            - paused
+            - due
+            - snoozed
+
+export_history:
+  fields: *history_fields
+
+add_measurement:
+  fields:
+    config_entry_id: &person
+      required: false
+      selector:
+        config_entry:
+          integration: gesundheit_plus
+    entity_id: &person_entity
+      required: false
+      selector:
+        entity:
+          integration: gesundheit_plus
+    metric: &metric
+      required: false
+      selector:
+        select:
+          translation_key: metric
+          options:
+            - weight
+            - waist
+            - blood_pressure
+    value:
+      required: false
+      selector:
+        number:
+          min: 20
+          max: 400
+          step: 0.1
+          mode: box
+    systolic:
+      required: false
+      selector:
+        number:
+          min: 60
+          max: 260
+          unit_of_measurement: mmHg
+          mode: box
+    diastolic:
+      required: false
+      selector:
+        number:
+          min: 30
+          max: 160
+          unit_of_measurement: mmHg
+          mode: box
+    pulse:
+      required: false
+      selector:
+        number:
+          min: 30
+          max: 220
+          unit_of_measurement: bpm
+          mode: box
+    measured_at:
+      required: false
+      selector:
+        datetime:
+
+delete_measurement:
+  fields:
+    config_entry_id: *person
+    entity_id: *person_entity
+    metric: *metric
+    date:
+      required: false
+      selector:
+        date:
+
+get_measurements:
+  fields: &measurement_fields
+    config_entry_id: *person
+    entity_id: *person_entity
+    metric: *metric
+    start:
+      required: false
+      selector:
+        datetime:
+    end:
+      required: false
+      selector:
+        datetime:
+
+export_measurements:
+  fields: *measurement_fields
+
+dosis_verlauf:
+  name: Dosisverlauf lesen
+  description: Alle Dosisänderungen je Medikament.
+dosis_eintragen:
+  name: Dosisänderung eintragen
+  description: Neue Dosis, Pause oder Absetzen mit Datum eintragen (Datum in der Zukunft = geplant).
+  fields:
+    name:
+      name: Medikament
+      description: Name des Medikaments.
+      required: true
+      selector:
+        text:
+    ab:
+      name: Gilt ab
+      description: Erster Tag.
+      required: true
+      selector:
+        date:
+    art:
+      name: Art
+      description: Neue Dosis, Pause oder abgesetzt.
+      required: true
+      selector:
+        select:
+          options: ["dosis", "pause", "abgesetzt"]
+    gaben:
+      name: Einnahmen
+      description: Liste aus Uhrzeit und Dosis.
+      example: '[{"zeit": "08:00", "dosis": "50mg"}]'
+      selector:
+        object:
+    tage:
+      name: Wochentage
+      description: Leer = täglich.
+      selector:
+        text:
+    notiz:
+      name: Notiz
+      description: Freier Text.
+      selector:
+        text:
+    id:
+      name: Eintrag
+      description: Kennung eines vorhandenen Eintrags, um ihn zu ändern.
+      selector:
+        text:
+dosis_loeschen:
+  name: Dosisänderung löschen
+  description: Einen Eintrag aus dem Dosisverlauf entfernen.
+  fields:
+    id:
+      name: Eintrag
+      description: Kennung aus dosis_verlauf.
+      required: true
+      selector:
+        text:
+einstellungen:
+  name: Einstellungen lesen
+  description: Alle Einstellungen für die Einstellungsseite von Gesundheit+.
+medikament_speichern:
+  name: Medikament speichern
+  description: Ein Medikament anlegen (person) oder ändern (id). Nur die angegebenen Felder ändern sich.
+  fields:
+    id: {name: Medikament, description: Kennung aus einstellungen, selector: {text: }}
+    person: {name: Person, description: Kennung der Person bei einem neuen Medikament, selector: {text: }}
+    bedarf: {name: Bei Bedarf, description: Neues Medikament ohne feste Zeiten, selector: {boolean: }}
+    name: {name: Name, description: Name des Medikaments, selector: {text: }}
+    dosierung: {name: Dosierung, description: z. B. 50mg, selector: {text: }}
+    zeiten: {name: Einnahmezeiten, description: "z. B. 08:00, 20:00", selector: {text: }}
+    wochentage: {name: Wochentage, description: "täglich, Mo-Fr oder Mo, Mi, Fr", selector: {text: }}
+    frueher: {name: Früher bestätigen, description: Minuten vorher, selector: {number: {min: 0, max: 720}}}
+    verpasst_nach: {name: Verpasst nach, description: Minuten danach, selector: {number: {min: 5, max: 1440}}}
+    max_tage: {name: Grenze Tage im Monat, description: 0 = keine Grenze, selector: {number: {min: 0, max: 31}}}
+    max_tag: {name: Grenze Einnahmen am Tag, description: 0 = keine Grenze, selector: {number: {min: 0, max: 24}}}
+    aktiv: {name: Erinnerungen, description: Aus = pausiert, selector: {boolean: }}
+medikament_loeschen:
+  name: Medikament löschen
+  description: Ein Medikament entfernen. Bisherige Einnahmen bleiben gespeichert.
+  fields:
+    id: {name: Medikament, description: Kennung aus einstellungen, required: true, selector: {text: }}
+messwert_speichern:
+  name: Messwert einstellen
+  description: Erfassen und Erinnerung eines Messwerts.
+  fields:
+    person: {name: Person, description: Kennung der Person, required: true, selector: {text: }}
+    key: {name: Messwert, description: "weight, waist oder blood_pressure", required: true, selector: {text: }}
+    erfassen: {name: Erfassen, description: Messwert anzeigen, selector: {boolean: }}
+    erinnerung: {name: Erinnerung, description: An oder aus, selector: {boolean: }}
+    zeit: {name: Uhrzeit, description: Uhrzeit der Erinnerung, selector: {time: }}
+    wochentage: {name: Wochentage, description: Tage der Erinnerung, selector: {text: }}
+person_speichern:
+  name: Person einstellen
+  description: Erinnerungsverhalten, Geräte und Körpergröße.
+  fields:
+    person: {name: Person, description: Kennung der Person, required: true, selector: {text: }}
+    optionen: {name: Optionen, description: Erinnerungsverhalten, selector: {object: }}
+    geraete: {name: Geräte, description: Empfänger der Erinnerungen, selector: {object: }}
+    weitergeben_an: {name: Weitergeben an, description: Empfänger bei Nichtreaktion, selector: {object: }}
+    groesse: {name: Größe, description: Körpergröße in cm, selector: {number: {min: 50, max: 250}}}
+schmerz_eintragen:
+  fields:
+    person: {selector: {text: }}
+    werte: {required: true, example: '{"knie-r": 5, "kopf": 2}', selector: {object: }}
+    notiz: {selector: {text: {multiline: true}}}
+    datum: {selector: {date: }}
+schmerz_eintraege:
+  fields:
+    person: {selector: {text: }}
+    tage: {default: 0, selector: {number: {min: 0, max: 3650}}}
+schmerz_loeschen:
+  fields:
+    person: {selector: {text: }}
+    datum: {required: true, selector: {date: }}
+wiegungen:
+  fields:
+    anzahl: {default: 30, selector: {number: {min: 1, max: 1000, mode: box}}}
+wiegung_loeschen:
+  fields:
+    id: {required: true, selector: {text: }}
+    gesundheit_entity: {selector: {entity: {integration: gesundheit_plus}}}
+wiegung_zuordnen:
+  fields:
+    id: {required: true, selector: {text: }}
+    fremd: {required: true, default: true, selector: {boolean: }}
+    gesundheit_entity: {selector: {entity: {integration: gesundheit_plus}}}

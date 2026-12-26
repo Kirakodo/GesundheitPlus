@@ -1,0 +1,1180 @@
+{
+  "config": {
+    "step": {
+      "user": {
+        "title": "Gesundheit+",
+        "description": "What do you want to set up? Medication, measurements and the pain diary belong to a person, the scale is an entry of its own.",
+        "menu_options": {
+          "person": "Person",
+          "waage": "Body scale (Fitdays, Bluetooth)"
+        }
+      },
+      "reconfigure": {
+        "title": "Edit person",
+        "data": {
+          "person_name": "Name",
+          "user_id": "Home Assistant user",
+          "notify_services": "Phones (notify services)",
+          "height": "Height"
+        },
+        "data_description": {
+          "height": "Used for BMI and waist-to-height ratio. Can be changed later in the dashboard."
+        }
+      },
+      "person": {
+        "title": "Add person",
+        "description": "Who should be reminded? Add the medications afterwards via \"Add medication\".",
+        "data": {
+          "person_name": "Name",
+          "user_id": "Home Assistant user",
+          "notify_services": "Phones (notify services)",
+          "track_body": "Track weight and waist circumference",
+          "height": "Height"
+        },
+        "data_description": {
+          "user_id": "Used to show the reminder card in the dashboard only to this user.",
+          "notify_services": "Companion App notify services (notify.mobile_app_…) that receive the reminders. A * at the end means every connection of that phone, e.g. mobile_app_my_phone*.",
+          "track_body": "Weight (daily) and waist circumference (Mondays), both with a reminder at 07:00. Can be changed or removed later.",
+          "height": "Used for BMI and waist-to-height ratio. Can be changed later in the dashboard."
+        }
+      },
+      "waage": {
+        "title": "Choose the scale",
+        "description": "Step on the scale briefly so that it transmits, then choose it.",
+        "data": {
+          "address": "Bluetooth address"
+        }
+      },
+      "waage_bestaetigen": {
+        "title": "Scale found",
+        "description": "Set up the Fitdays scale {adresse}?"
+      }
+    },
+    "error": {
+      "name_required": "Please enter a name."
+    },
+    "abort": {
+      "already_configured": "This person or scale is already set up.",
+      "reconfigure_successful": "Saved.",
+      "not_supported": "Not a supported device.",
+      "waage_optionen": "Use \"Configure\" to change the scale."
+    },
+    "flow_title": "{name}"
+  },
+  "options": {
+    "step": {
+      "init": {
+        "title": "Reminder settings",
+        "data": {
+          "repeat_interval": "Repeat reminder every",
+          "max_reminders": "Maximum number of reminders",
+          "snooze_minutes": "Snooze duration",
+          "time_sensitive": "Time-sensitive notification (iOS Focus / Android high priority)",
+          "persistent_notification": "Also show as persistent notification in Home Assistant",
+          "escalation_enabled": "Escalate to another person",
+          "escalate_after": "Escalate after this many reminders",
+          "escalation_services": "Escalation contacts (notify services)",
+          "notify_missed": "Send a message when a dose was missed",
+          "retention_days": "Keep history for",
+          "measurement_repeat_interval": "Repeat a measurement reminder after",
+          "schmerz_tagebuch": "Pain diary",
+          "dashboard": "Dashboard path"
+        },
+        "data_description": {
+          "persistent_notification": "Persistent notifications are visible to all users.",
+          "notify_missed": "Sent to the person and, if escalation is on, to the escalation contacts.",
+          "measurement_repeat_interval": "One repeat if no value was entered (only until midnight). 0 = no repeat.",
+          "schmerz_tagebuch": "Log pain per body region and day. The entries are kept when it is switched off.",
+          "dashboard": "Path of the dashboard that uses the Gesundheit+ strategy. Tapping a measurement reminder opens it."
+        }
+      },
+      "waage": {
+        "title": "Profile for the body values",
+        "description": "The scale needs height, age and sex to calculate body fat, water, muscle and bone mass. If the display shows a different body fat value, enter the difference as correction.",
+        "data": {
+          "person": "Store the weight for",
+          "groesse_entity": "Height (empty = height of the person)",
+          "geburtsdatum_entity": "Date of birth or age in years",
+          "geschlecht_entity": "Sex (male/female)",
+          "fett_korrektur": "Body fat correction",
+          "fremd_ab_kg": "Someone else from (0 = off)"
+        },
+        "data_description": {
+          "person": "Every own weighing is stored as weight of this person.",
+          "fremd_ab_kg": "A weighing that differs more from your last one does not count and can be assigned later."
+        }
+      }
+    },
+    "error": {
+      "escalation_target_required": "Select at least one escalation contact or turn escalation off."
+    }
+  },
+  "config_subentries": {
+    "medication": {
+      "entry_type": "Medication",
+      "initiate_flow": {
+        "user": "Add medication",
+        "reconfigure": "Edit medication"
+      },
+      "step": {
+        "user": {
+          "title": "Add medication",
+          "data": {
+            "name": "Name",
+            "dosage": "Dosage / note",
+            "times": "Intake times",
+            "weekdays": "Weekdays",
+            "early_minutes": "Can be confirmed early (minutes before)",
+            "late_minutes": "Counts as missed after (minutes)"
+          },
+          "data_description": {
+            "times": "One entry per intake time, e.g. 08:00 and 20:00.",
+            "late_minutes": "Reminders repeat until this time has passed; then the dose is logged as missed."
+          }
+        },
+        "reconfigure": {
+          "title": "Edit medication",
+          "data": {
+            "name": "Name",
+            "dosage": "Dosage / note",
+            "times": "Intake times",
+            "weekdays": "Weekdays",
+            "early_minutes": "Can be confirmed early (minutes before)",
+            "late_minutes": "Counts as missed after (minutes)"
+          }
+        }
+      },
+      "error": {
+        "name_required": "Please enter a name.",
+        "invalid_time": "Invalid time. Use HH:MM.",
+        "times_required": "Add at least one intake time.",
+        "weekdays_required": "Select at least one weekday.",
+        "windows_overlap": "The confirmation windows of two intake times overlap. Reduce \"early\" or \"missed after\", or space the times further apart.",
+        "invalid_weekdays": "Unknown weekday."
+      },
+      "abort": {
+        "reconfigure_successful": "Medication saved."
+      }
+    },
+    "measurement": {
+      "entry_type": "Measurement",
+      "initiate_flow": {
+        "user": "Add measurement",
+        "reconfigure": "Edit reminder"
+      },
+      "step": {
+        "user": {
+          "title": "Add measurement",
+          "data": {
+            "metric": "Measurement",
+            "reminder_enabled": "Reminder",
+            "reminder_time": "Reminder time",
+            "weekdays": "Weekdays"
+          }
+        },
+        "reconfigure": {
+          "title": "Reminder: {metric}",
+          "data": {
+            "reminder_enabled": "Reminder",
+            "reminder_time": "Reminder time",
+            "weekdays": "Weekdays"
+          }
+        }
+      },
+      "error": {
+        "unknown_metric": "Unknown measurement.",
+        "already_tracked": "This measurement is already tracked.",
+        "invalid_time": "Invalid time. Use HH:MM.",
+        "weekdays_required": "Select at least one weekday.",
+        "invalid_weekdays": "Unknown weekday. Examples: daily, Mon, Mon-Fri, Mon, Thu."
+      },
+      "abort": {
+        "all_tracked": "All available measurements are already tracked.",
+        "reconfigure_successful": "Reminder saved."
+      }
+    },
+    "on_demand": {
+      "entry_type": "On-demand medication",
+      "initiate_flow": {
+        "user": "Add on-demand medication",
+        "reconfigure": "Edit on-demand medication"
+      },
+      "step": {
+        "user": {
+          "title": "Add on-demand medication",
+          "description": "A medication taken as needed, e.g. for migraine. There are no intake times and no reminders: press 'Taken' after each intake, and the integration counts the intakes per day and month.",
+          "data": {
+            "name": "Name",
+            "dosage": "Dosage / note",
+            "max_days_per_month": "Limit: days per month",
+            "max_per_day": "Limit: intakes per day"
+          },
+          "data_description": {
+            "max_days_per_month": "Optional. Warns once a month when the medication was taken on this many days, e.g. 10 for triptans. Empty or 0 = no limit.",
+            "max_per_day": "Optional. Warns when it was taken this often on one day."
+          }
+        },
+        "reconfigure": {
+          "title": "Edit on-demand medication",
+          "data": {
+            "name": "Name",
+            "dosage": "Dosage / note",
+            "max_days_per_month": "Limit: days per month",
+            "max_per_day": "Limit: intakes per day"
+          },
+          "data_description": {
+            "max_days_per_month": "Optional. Warns once a month when the medication was taken on this many days, e.g. 10 for triptans. Empty or 0 = no limit.",
+            "max_per_day": "Optional. Warns when it was taken this often on one day."
+          }
+        }
+      },
+      "error": {
+        "name_required": "Please enter a name.",
+        "invalid_limit": "Enter a whole number (0 = no limit)."
+      },
+      "abort": {
+        "reconfigure_successful": "Medication saved."
+      }
+    }
+  },
+  "selector": {
+    "weekdays": {
+      "options": {
+        "0": "Monday",
+        "1": "Tuesday",
+        "2": "Wednesday",
+        "3": "Thursday",
+        "4": "Friday",
+        "5": "Saturday",
+        "6": "Sunday"
+      }
+    },
+    "user": {
+      "options": {
+        "none": "No user"
+      }
+    },
+    "status": {
+      "options": {
+        "taken": "Taken",
+        "missed": "Missed",
+        "skipped": "Skipped",
+        "paused": "Paused",
+        "due": "Due",
+        "snoozed": "Snoozed"
+      }
+    },
+    "metric": {
+      "options": {
+        "weight": "Weight",
+        "waist": "Waist circumference",
+        "blood_pressure": "Blood pressure"
+      }
+    }
+  },
+  "entity": {
+    "binary_sensor": {
+      "due": {
+        "name": "Due"
+      },
+      "any_due": {
+        "name": "Medication due"
+      },
+      "weight_due": {
+        "name": "Due"
+      },
+      "waist_due": {
+        "name": "Due"
+      },
+      "blood_pressure_due": {
+        "name": "Due"
+      },
+      "limit_reached": {
+        "name": "Limit reached"
+      }
+    },
+    "button": {
+      "taken": {
+        "name": "Taken"
+      },
+      "snooze": {
+        "name": "Snooze"
+      },
+      "skip": {
+        "name": "Skip"
+      },
+      "delete_medication": {
+        "name": "Delete medication"
+      },
+      "add_medication": {
+        "name": "Add medication"
+      },
+      "weight_save": {
+        "name": "Save"
+      },
+      "waist_save": {
+        "name": "Save"
+      },
+      "blood_pressure_save": {
+        "name": "Save"
+      },
+      "add_on_demand": {
+        "name": "Add on-demand medication"
+      },
+      "correct_dose": {
+        "name": "Log missed dose"
+      }
+    },
+    "calendar": {
+      "doses": {
+        "name": "Medication"
+      }
+    },
+    "sensor": {
+      "status": {
+        "name": "Status",
+        "state": {
+          "scheduled": "Scheduled",
+          "due": "Due",
+          "snoozed": "Snoozed",
+          "taken": "Taken",
+          "missed": "Missed",
+          "skipped": "Skipped",
+          "paused": "Paused"
+        }
+      },
+      "next_dose": {
+        "name": "Next dose"
+      },
+      "last_taken": {
+        "name": "Last taken"
+      },
+      "adherence_7d": {
+        "name": "Adherence 7 days"
+      },
+      "adherence_30d": {
+        "name": "Adherence 30 days"
+      },
+      "streak": {
+        "name": "Streak"
+      },
+      "open_today": {
+        "name": "Open today",
+        "unit_of_measurement": "doses"
+      },
+      "taken_today": {
+        "name": "Taken today",
+        "unit_of_measurement": "doses"
+      },
+      "missed_today": {
+        "name": "Missed today",
+        "unit_of_measurement": "doses"
+      },
+      "skipped_today": {
+        "name": "Skipped today",
+        "unit_of_measurement": "doses"
+      },
+      "bmi": {
+        "name": "BMI"
+      },
+      "bmi_category": {
+        "name": "BMI category",
+        "state": {
+          "underweight": "Underweight",
+          "normal": "Normal weight",
+          "overweight": "Overweight",
+          "obese_1": "Obesity class I",
+          "obese_2": "Obesity class II",
+          "obese_3": "Obesity class III"
+        }
+      },
+      "whtr": {
+        "name": "Waist-to-height ratio"
+      },
+      "whtr_category": {
+        "name": "Waist-to-height category",
+        "state": {
+          "healthy": "Healthy",
+          "increased": "Increased risk",
+          "high": "High risk"
+        }
+      },
+      "weight_last_measured": {
+        "name": "Measured"
+      },
+      "weight_change_7d": {
+        "name": "Change 7 days"
+      },
+      "weight_change_30d": {
+        "name": "Change 30 days"
+      },
+      "weight_trend": {
+        "name": "Trend",
+        "unit_of_measurement": "kg/week"
+      },
+      "weight_trend_direction": {
+        "name": "Trend direction",
+        "state": {
+          "rising": "Rising",
+          "falling": "Falling",
+          "stable": "Stable"
+        }
+      },
+      "waist_last_measured": {
+        "name": "Measured"
+      },
+      "waist_change_7d": {
+        "name": "Change 7 days"
+      },
+      "waist_change_30d": {
+        "name": "Change 30 days"
+      },
+      "waist_trend": {
+        "name": "Trend",
+        "unit_of_measurement": "cm/week"
+      },
+      "waist_trend_direction": {
+        "name": "Trend direction",
+        "state": {
+          "rising": "Rising",
+          "falling": "Falling",
+          "stable": "Stable"
+        }
+      },
+      "blood_pressure_last_measured": {
+        "name": "Measured"
+      },
+      "blood_pressure_category": {
+        "name": "Category",
+        "state": {
+          "optimal": "Optimal",
+          "normal": "Normal",
+          "high_normal": "High normal",
+          "grade_1": "Hypertension grade 1",
+          "grade_2": "Hypertension grade 2",
+          "grade_3": "Hypertension grade 3"
+        }
+      },
+      "systolic_last": {
+        "name": "Systolic"
+      },
+      "systolic_average_7d": {
+        "name": "Systolic 7-day average"
+      },
+      "systolic_change_7d": {
+        "name": "Systolic change 7 days"
+      },
+      "systolic_change_30d": {
+        "name": "Systolic change 30 days"
+      },
+      "systolic_trend": {
+        "name": "Systolic trend",
+        "unit_of_measurement": "mmHg/week"
+      },
+      "systolic_trend_direction": {
+        "name": "Systolic trend direction",
+        "state": {
+          "rising": "Rising",
+          "falling": "Falling",
+          "stable": "Stable"
+        }
+      },
+      "diastolic_last": {
+        "name": "Diastolic"
+      },
+      "diastolic_average_7d": {
+        "name": "Diastolic 7-day average"
+      },
+      "diastolic_change_7d": {
+        "name": "Diastolic change 7 days"
+      },
+      "diastolic_change_30d": {
+        "name": "Diastolic change 30 days"
+      },
+      "diastolic_trend": {
+        "name": "Diastolic trend",
+        "unit_of_measurement": "mmHg/week"
+      },
+      "diastolic_trend_direction": {
+        "name": "Diastolic trend direction",
+        "state": {
+          "rising": "Rising",
+          "falling": "Falling",
+          "stable": "Stable"
+        }
+      },
+      "pulse_last": {
+        "name": "Pulse"
+      },
+      "pulse_average_7d": {
+        "name": "Pulse 7-day average"
+      },
+      "pulse_change_7d": {
+        "name": "Pulse change 7 days"
+      },
+      "pulse_change_30d": {
+        "name": "Pulse change 30 days"
+      },
+      "pulse_trend": {
+        "name": "Pulse trend",
+        "unit_of_measurement": "bpm/week"
+      },
+      "pulse_trend_direction": {
+        "name": "Pulse trend direction",
+        "state": {
+          "rising": "Rising",
+          "falling": "Falling",
+          "stable": "Stable"
+        }
+      },
+      "intakes_month": {
+        "name": "Intakes this month",
+        "unit_of_measurement": "intakes"
+      },
+      "intake_days_month": {
+        "name": "Intake days this month"
+      },
+      "intakes_previous_month": {
+        "name": "Intakes last month",
+        "unit_of_measurement": "intakes"
+      },
+      "intakes_30d": {
+        "name": "Intakes 30 days",
+        "unit_of_measurement": "intakes"
+      },
+      "intakes_today": {
+        "name": "Intakes today",
+        "unit_of_measurement": "intakes"
+      },
+      "last_intake": {
+        "name": "Last intake"
+      },
+      "schmerz": {
+        "name": "Pain diary"
+      },
+      "waage_gewicht": {
+        "name": "Weight"
+      },
+      "waage_bmi": {
+        "name": "BMI"
+      },
+      "waage_korperfett": {
+        "name": "Body fat"
+      },
+      "waage_fettmasse": {
+        "name": "Fat mass"
+      },
+      "waage_fettfreie_masse": {
+        "name": "Fat-free mass"
+      },
+      "waage_korperwasser": {
+        "name": "Body water"
+      },
+      "waage_muskelmasse": {
+        "name": "Muscle mass"
+      },
+      "waage_knochenmasse": {
+        "name": "Bone mass"
+      },
+      "waage_viszeralfett": {
+        "name": "Visceral fat"
+      },
+      "waage_grundumsatz": {
+        "name": "Basal metabolic rate"
+      },
+      "waage_impedanz": {
+        "name": "Impedance"
+      },
+      "waage_zeit": {
+        "name": "Last measurement"
+      },
+      "waage_status": {
+        "name": "Status"
+      }
+    },
+    "switch": {
+      "reminders": {
+        "name": "Reminders"
+      },
+      "weight_reminder": {
+        "name": "Reminder"
+      },
+      "waist_reminder": {
+        "name": "Reminder"
+      },
+      "blood_pressure_reminder": {
+        "name": "Reminder"
+      },
+      "track_weight": {
+        "name": "Track weight"
+      },
+      "track_waist": {
+        "name": "Track waist circumference"
+      },
+      "track_blood_pressure": {
+        "name": "Track blood pressure"
+      },
+      "app_nachrichten": {
+        "name": "App messages"
+      }
+    },
+    "text": {
+      "cfg_name": {
+        "name": "Name"
+      },
+      "cfg_times": {
+        "name": "Intake times"
+      },
+      "cfg_dosage": {
+        "name": "Dosage"
+      },
+      "cfg_weekdays": {
+        "name": "Weekdays"
+      },
+      "new_name": {
+        "name": "New medication: name"
+      },
+      "new_times": {
+        "name": "New medication: times"
+      },
+      "new_dosage": {
+        "name": "New medication: dosage"
+      },
+      "weight_reminder_weekdays": {
+        "name": "Reminder weekdays"
+      },
+      "waist_reminder_weekdays": {
+        "name": "Reminder weekdays"
+      },
+      "blood_pressure_reminder_weekdays": {
+        "name": "Reminder weekdays"
+      },
+      "new_on_demand_name": {
+        "name": "New on-demand medication: name"
+      },
+      "new_on_demand_dosage": {
+        "name": "New on-demand medication: dosage"
+      }
+    },
+    "number": {
+      "cfg_early_minutes": {
+        "name": "Confirm early (minutes before)"
+      },
+      "cfg_late_minutes": {
+        "name": "Missed after (minutes)"
+      },
+      "height": {
+        "name": "Height"
+      },
+      "weight_input": {
+        "name": "Enter"
+      },
+      "waist_input": {
+        "name": "Enter"
+      },
+      "systolic_input": {
+        "name": "Systolic"
+      },
+      "diastolic_input": {
+        "name": "Diastolic"
+      },
+      "pulse_input": {
+        "name": "Pulse"
+      },
+      "cfg_max_days_per_month": {
+        "name": "Limit days per month"
+      },
+      "cfg_max_per_day": {
+        "name": "Limit intakes per day"
+      }
+    },
+    "time": {
+      "weight_reminder_time": {
+        "name": "Reminder time"
+      },
+      "waist_reminder_time": {
+        "name": "Reminder time"
+      },
+      "blood_pressure_reminder_time": {
+        "name": "Reminder time"
+      }
+    },
+    "select": {
+      "missed_dose": {
+        "name": "Missed dose"
+      }
+    }
+  },
+  "exceptions": {
+    "no_dose_due": {
+      "message": "No dose of {medication} is due right now."
+    },
+    "nothing_to_snooze": {
+      "message": "There is no open reminder for {medication}."
+    },
+    "taken_in_future": {
+      "message": "The intake time cannot be in the future."
+    },
+    "unknown_medication": {
+      "message": "Unknown medication."
+    },
+    "not_a_medication": {
+      "message": "{entity_id} is not an entity of a Gesundheit+ medication."
+    },
+    "entry_not_loaded": {
+      "message": "The selected person is not loaded."
+    },
+    "name_required": {
+      "message": "Please enter a name."
+    },
+    "invalid_time": {
+      "message": "Invalid time. Use HH:MM, several separated by commas (e.g. 08:00, 20:00)."
+    },
+    "times_required": {
+      "message": "Enter at least one intake time."
+    },
+    "weekdays_required": {
+      "message": "Enter at least one weekday."
+    },
+    "invalid_weekdays": {
+      "message": "Unknown weekday. Examples: daily · Mon-Fri · Mon, Wed, Fri."
+    },
+    "windows_overlap": {
+      "message": "The confirmation windows of two intake times overlap. Reduce \"confirm early\" / \"missed after\" or space the times further apart."
+    },
+    "not_a_person_entity": {
+      "message": "{entity_id} is not a Gesundheit+ entity."
+    },
+    "person_required": {
+      "message": "Select a person (config entry or one of its entities)."
+    },
+    "metric_required": {
+      "message": "Select a measurement (weight, waist)."
+    },
+    "unknown_metric": {
+      "message": "Unknown measurement: {metric}."
+    },
+    "value_out_of_range": {
+      "message": "{value} is outside the allowed range {min}–{max} {unit}."
+    },
+    "measured_in_future": {
+      "message": "The measurement time lies in the future."
+    },
+    "no_measurement": {
+      "message": "There is no matching measurement."
+    },
+    "invalid_height": {
+      "message": "The height must be between 50 and 250 cm."
+    },
+    "value_required": {
+      "message": "Enter a value for {field}."
+    },
+    "systolic_not_above_diastolic": {
+      "message": "The systolic value must be higher than the diastolic value."
+    },
+    "not_an_on_demand_medication": {
+      "message": "{entity_id} is not an entity of a Gesundheit+ on-demand medication."
+    },
+    "no_intake": {
+      "message": "There is no such intake."
+    },
+    "invalid_limit": {
+      "message": "Enter a whole number for the limit (0 = no limit)."
+    },
+    "no_missed_dose": {
+      "message": "{medication} has no missed dose in the last 30 days."
+    },
+    "no_such_dose": {
+      "message": "{medication} has no dose scheduled at {time}."
+    },
+    "dose_in_future": {
+      "message": "This dose lies in the future."
+    }
+  },
+  "services": {
+    "mark_taken": {
+      "name": "Mark as taken",
+      "description": "Confirms the current dose of a medication. With a time, a past dose can be logged afterwards.",
+      "fields": {
+        "entity_id": {
+          "name": "Medication",
+          "description": "Any entity of the medication, e.g. its 'Taken' button."
+        },
+        "taken_at": {
+          "name": "Taken at",
+          "description": "Optional: when it was taken (to log it afterwards)."
+        },
+        "scheduled": {
+          "name": "Scheduled dose",
+          "description": "Optional: the scheduled time of the dose to correct, e.g. a missed one. The intake (taken at) may then also lie outside the confirmation window; without it the scheduled time is used."
+        }
+      }
+    },
+    "snooze": {
+      "name": "Snooze",
+      "description": "Postpones the open reminder of a medication.",
+      "fields": {
+        "entity_id": {
+          "name": "Medication",
+          "description": "Any entity of the medication."
+        },
+        "minutes": {
+          "name": "Minutes",
+          "description": "Default: snooze duration from the settings."
+        }
+      }
+    },
+    "skip": {
+      "name": "Skip",
+      "description": "Deliberately skips the current dose (not counted as missed).",
+      "fields": {
+        "entity_id": {
+          "name": "Medication",
+          "description": "Any entity of the medication."
+        }
+      }
+    },
+    "get_history": {
+      "name": "Get history",
+      "description": "Returns logged doses.",
+      "fields": {
+        "config_entry_id": {
+          "name": "Person",
+          "description": "Limit to one person."
+        },
+        "entity_id": {
+          "name": "Medication",
+          "description": "Limit to one medication."
+        },
+        "start": {
+          "name": "Start",
+          "description": "Scheduled from."
+        },
+        "end": {
+          "name": "End",
+          "description": "Scheduled until."
+        },
+        "status": {
+          "name": "Status",
+          "description": "Limit to these statuses."
+        }
+      }
+    },
+    "export_history": {
+      "name": "Export history (CSV)",
+      "description": "Writes the history as CSV to /config/gesundheit_plus/.",
+      "fields": {
+        "config_entry_id": {
+          "name": "Person",
+          "description": "Limit to one person."
+        },
+        "entity_id": {
+          "name": "Medication",
+          "description": "Limit to one medication."
+        },
+        "start": {
+          "name": "Start",
+          "description": "Scheduled from."
+        },
+        "end": {
+          "name": "End",
+          "description": "Scheduled until."
+        },
+        "status": {
+          "name": "Status",
+          "description": "Limit to these statuses."
+        }
+      }
+    },
+    "add_measurement": {
+      "name": "Add measurement",
+      "description": "Stores a value, e.g. from a smart scale or to enter an older value.",
+      "fields": {
+        "config_entry_id": {
+          "name": "Person",
+          "description": "The person (Gesundheit+ entry). Not needed with only one person."
+        },
+        "entity_id": {
+          "name": "Entity",
+          "description": "Alternatively any entity of the person; for an entity of a measurement the measurement is taken from it."
+        },
+        "metric": {
+          "name": "Measurement",
+          "description": "Weight, waist circumference or blood pressure."
+        },
+        "value": {
+          "name": "Value",
+          "description": "Weight (kg) or waist circumference (cm)."
+        },
+        "measured_at": {
+          "name": "Measured at",
+          "description": "To enter an older value. Default: now."
+        },
+        "systolic": {
+          "name": "Systolic",
+          "description": "Blood pressure: upper value in mmHg."
+        },
+        "diastolic": {
+          "name": "Diastolic",
+          "description": "Blood pressure: lower value in mmHg."
+        },
+        "pulse": {
+          "name": "Pulse",
+          "description": "Blood pressure: pulse in beats per minute (optional)."
+        }
+      }
+    },
+    "delete_measurement": {
+      "name": "Delete measurement",
+      "description": "Deletes all values of a day, or the most recent value.",
+      "fields": {
+        "config_entry_id": {
+          "name": "Person",
+          "description": "The person (Gesundheit+ entry). Not needed with only one person."
+        },
+        "entity_id": {
+          "name": "Entity",
+          "description": "Alternatively any entity of the person; for an entity of a measurement the measurement is taken from it."
+        },
+        "metric": {
+          "name": "Measurement",
+          "description": "Weight, waist circumference or blood pressure."
+        },
+        "date": {
+          "name": "Date",
+          "description": "Delete all values of this day. Without a date the most recent value is deleted."
+        }
+      }
+    },
+    "get_measurements": {
+      "name": "Get measurements",
+      "description": "Returns the stored measurements.",
+      "fields": {
+        "config_entry_id": {
+          "name": "Person",
+          "description": "The person (Gesundheit+ entry). Not needed with only one person."
+        },
+        "entity_id": {
+          "name": "Entity",
+          "description": "Alternatively any entity of the person; for an entity of a measurement the measurement is taken from it."
+        },
+        "metric": {
+          "name": "Measurement",
+          "description": "Weight, waist circumference or blood pressure."
+        },
+        "start": {
+          "name": "Start",
+          "description": "Only measurements from this time."
+        },
+        "end": {
+          "name": "End",
+          "description": "Only measurements before this time."
+        }
+      }
+    },
+    "export_measurements": {
+      "name": "Export measurements",
+      "description": "Writes the measurements as CSV to /config/gesundheit_plus/.",
+      "fields": {
+        "config_entry_id": {
+          "name": "Person",
+          "description": "The person (Gesundheit+ entry). Not needed with only one person."
+        },
+        "entity_id": {
+          "name": "Entity",
+          "description": "Alternatively any entity of the person; for an entity of a measurement the measurement is taken from it."
+        },
+        "metric": {
+          "name": "Measurement",
+          "description": "Weight, waist circumference or blood pressure."
+        },
+        "start": {
+          "name": "Start",
+          "description": "Only measurements from this time."
+        },
+        "end": {
+          "name": "End",
+          "description": "Only measurements before this time."
+        }
+      }
+    },
+    "log_intake": {
+      "name": "Log intake",
+      "description": "Logs an intake of an on-demand medication (e.g. for migraine). With a time, a past intake can be added afterwards.",
+      "fields": {
+        "entity_id": {
+          "name": "Medication",
+          "description": "Any entity of the on-demand medication, e.g. its 'Taken' button."
+        },
+        "taken_at": {
+          "name": "Taken at",
+          "description": "Optional: when it was taken (default: now)."
+        }
+      }
+    },
+    "delete_intake": {
+      "name": "Delete intake",
+      "description": "Deletes an intake logged by mistake (default: the most recent).",
+      "fields": {
+        "entity_id": {
+          "name": "Medication",
+          "description": "Any entity of the on-demand medication."
+        },
+        "intake_id": {
+          "name": "Intake id",
+          "description": "Optional: id from 'Get intakes'."
+        }
+      }
+    },
+    "get_intakes": {
+      "name": "Get intakes",
+      "description": "Returns the logged intakes of on-demand medications.",
+      "fields": {
+        "config_entry_id": {
+          "name": "Person",
+          "description": "Optional: only this person."
+        },
+        "entity_id": {
+          "name": "Medication",
+          "description": "Optional: only this on-demand medication."
+        },
+        "start": {
+          "name": "Start",
+          "description": "Optional: from this time."
+        },
+        "end": {
+          "name": "End",
+          "description": "Optional: until this time."
+        }
+      }
+    },
+    "export_intakes": {
+      "name": "Export intakes",
+      "description": "Writes the intakes of on-demand medications as CSV to /config/gesundheit_plus/.",
+      "fields": {
+        "config_entry_id": {
+          "name": "Person",
+          "description": "Optional: only this person."
+        },
+        "entity_id": {
+          "name": "Medication",
+          "description": "Optional: only this on-demand medication."
+        },
+        "start": {
+          "name": "Start",
+          "description": "Optional: from this time."
+        },
+        "end": {
+          "name": "End",
+          "description": "Optional: until this time."
+        }
+      }
+    },
+    "schmerz_eintragen": {
+      "name": "Log pain",
+      "description": "Replaces the entry of the day.",
+      "fields": {
+        "person": {
+          "name": "Person",
+          "description": "Name or id; only needed if several persons keep a diary."
+        },
+        "werte": {
+          "name": "Values",
+          "description": "Region and strength 0 to 10."
+        },
+        "notiz": {
+          "name": "Note",
+          "description": "Free text; the current one is kept if omitted."
+        },
+        "datum": {
+          "name": "Date",
+          "description": "Today if omitted."
+        }
+      }
+    },
+    "schmerz_eintraege": {
+      "name": "Get pain entries",
+      "description": "Newest first.",
+      "fields": {
+        "person": {
+          "name": "Person",
+          "description": "Name or id; only needed if several persons keep a diary."
+        },
+        "tage": {
+          "name": "Days",
+          "description": "Period, 0 = all."
+        }
+      }
+    },
+    "schmerz_loeschen": {
+      "name": "Delete pain entry",
+      "description": "Deletes the entry of a day.",
+      "fields": {
+        "person": {
+          "name": "Person",
+          "description": "Name or id; only needed if several persons keep a diary."
+        },
+        "datum": {
+          "name": "Date",
+          "description": "Day of the entry."
+        }
+      }
+    },
+    "wiegungen": {
+      "name": "Get weighings",
+      "description": "Last weighings, newest first.",
+      "fields": {
+        "anzahl": {
+          "name": "Count",
+          "description": "How many weighings."
+        }
+      }
+    },
+    "wiegung_loeschen": {
+      "name": "Delete weighing",
+      "description": "Removes a weighing and its weight value.",
+      "fields": {
+        "id": {
+          "name": "ID",
+          "description": "Id from \"Get weighings\"."
+        },
+        "gesundheit_entity": {
+          "name": "Gesundheit+",
+          "description": "Only needed if the scale has no person: an entity of the person."
+        }
+      }
+    },
+    "wiegung_zuordnen": {
+      "name": "Assign weighing",
+      "description": "Mark as someone else (does not count) or as your own again.",
+      "fields": {
+        "id": {
+          "name": "ID",
+          "description": "Id from \"Get weighings\"."
+        },
+        "gesundheit_entity": {
+          "name": "Gesundheit+",
+          "description": "Only needed if the scale has no person: an entity of the person."
+        },
+        "fremd": {
+          "name": "Someone else",
+          "description": "On: someone else. Off: your own."
+        }
+      }
+    }
+  },
+  "device": {
+    "weight": {
+      "name": "{person} Weight"
+    },
+    "waist": {
+      "name": "{person} Waist"
+    },
+    "blood_pressure": {
+      "name": "{person} Blood pressure"
+    },
+    "waage": {
+      "name": "Body scale"
+    }
+  }
+}
