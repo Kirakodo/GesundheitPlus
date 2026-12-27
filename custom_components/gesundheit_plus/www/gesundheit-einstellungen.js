@@ -6,6 +6,10 @@
  */
 const GE_REITER = [['medikamente', 'Medikamente', 'mdi:pill'], ['bedarf', 'Bei Bedarf', 'mdi:hand-back-right-outline'], ['messwerte', 'Messwerte', 'mdi:scale-bathroom'], ['erinnerungen', 'Erinnerungen', 'mdi:bell-outline']];
 const GE_WOCHE = ['Mo', 'Di', 'Mi', 'Do', 'Fr', 'Sa', 'So'];
+const GE_PLAN = [['wirkstoff', 'Wirkstoff', 'leer = Name'], ['handelsname', 'Handelsname', 'wie auf der Packung'], ['staerke', 'Stärke einer Tablette', 'z. B. 50 mg'], ['form', 'Form', 'z. B. Tablette'], ['einheit', 'Einheit', 'z. B. Stück'], ['hinweis', 'Hinweis', 'z. B. nüchtern'], ['grund', 'Grund', 'z. B. Blutdruck']];
+const GE_ZUSATZ_CSS = '.zusatz{padding:0 0 10px;--mdc-icon-size:18px}.plan{display:flex;gap:6px;align-items:center}.dosisblock{display:flex;flex-wrap:wrap;gap:8px 16px;align-items:center;justify-content:space-between}.dosisblock .wert{font-size:15px;color:var(--primary-text-color)}'
+  + '.frage{display:flex;flex-wrap:wrap;gap:8px 12px;align-items:center;padding:12px;border-radius:12px;border:1px solid var(--warning-color,#ffa600);font-size:14px;margin-top:6px}.frage>span{flex:1 1 calc(100% - 40px);min-width:0}.frage ha-icon{color:var(--warning-color,#ffa600)}.frage b{font-weight:500}'
+  + '.zurueck{display:flex;flex-wrap:wrap;gap:4px 12px;align-items:center;font-size:13px;color:var(--secondary-text-color);margin-top:6px}.zurueck button{min-height:34px;padding:4px 12px;font-size:13px}';
 const geEsc = (s) => String(s == null ? '' : s).replace(/&/g, '&amp;').replace(/</g, '&lt;').replace(/>/g, '&gt;').replace(/"/g, '&quot;');
 const geTage = (t) => (t.length === 7 ? 'täglich' : t.length === 5 && t.every((x, i) => x === i) ? 'Mo–Fr' : t.map((x) => GE_WOCHE[x]).join(', '));
 const geDatum = (iso) => { const d = iso.length > 10 ? new Date(iso) : new Date(iso + 'T12:00:00'); return d.toLocaleDateString('de-DE', d.getFullYear() === new Date().getFullYear() ? { day: 'numeric', month: 'short' } : { day: 'numeric', month: 'short', year: 'numeric' }); };
@@ -72,7 +76,6 @@ class GesundheitEinstellungen extends HTMLElement {
   getGridOptions() { return { columns: 'full' }; }
   set hass(h) {
     this._hass = h;
-    if (this._s.dosis) this._s.dosis.hass = h;
     // Neu lesen, wenn sich eine Einstellung ändert (auch von einem anderen Gerät aus)
     if (this._reg !== h.entities) {
       this._reg = h.entities;
@@ -85,10 +88,12 @@ class GesundheitEinstellungen extends HTMLElement {
   connectedCallback() {
     const s = this._s, getauscht = (s.karte && s.karte !== this && s.karte.isConnected) || Date.now() - (s.weg || 0) < 5000;
     s.karte = this;
-    if (!getauscht && !s._laeuft) { s._form = s._opt = null; if (s.dosis) s.dosis._form = null; s._reiter = this._ausHash() || 'medikamente'; }
+    if (!this._neu) this._neu = () => { if (this._s.karte === this) this._laden(); };
+    window.addEventListener('gesundheit-dosis', this._neu);
+    if (!getauscht && !s._laeuft) { s._form = s._opt = null; s._reiter = this._ausHash() || 'medikamente'; }
     if (s._p) { this._zeichnen(); if (this._hass) this._laden(); }
   }
-  disconnectedCallback() { if (this._s.karte === this) this._s.weg = Date.now(); }
+  disconnectedCallback() { window.removeEventListener('gesundheit-dosis', this._neu); if (this._s.karte === this) this._s.weg = Date.now(); }
 
   _dienst(service, data, antwort) { return this._hass.callWS({ type: 'call_service', domain: 'gesundheit_plus', service, service_data: data || {}, return_response: antwort !== false }); }
   _melden(text) { this.dispatchEvent(new CustomEvent('hass-notification', { detail: { message: text }, bubbles: true, composed: true })); }
@@ -99,27 +104,31 @@ class GesundheitEinstellungen extends HTMLElement {
     try {
       const [a, b] = await Promise.all([this._dienst('einstellungen'), this._dienst('dosis_verlauf')]);
       const neu = a.response.personen[this._config.index || 0];
+      if (neu) this._plan = (await this._dienst('medikationsplan', { person: neu.id })).response;
       // Während die Integration neu lädt, fehlt die Person kurz: dann bleibt die Anzeige stehen
       if (!neu && this._p) { clearTimeout(this._warte); this._warte = setTimeout(() => this._laden(), 1500); return; }
-      this._p = neu || null; this._phasen = {}; this._heute = b.response.heute;
-      b.response.medis.forEach((m) => { this._phasen[m.name] = m.phasen; });
+      this._p = neu || null; this._verlauf = {}; this._heute = b.response.heute;
+      b.response.medis.forEach((m) => { this._verlauf[m.name] = m; });
       this._fehler = neu ? null : 'Diese Einstellungen sind nur für die Person selbst und Administratoren sichtbar.';
     } catch (e) { this._fehler = 'Einstellungen nicht lesbar: ' + this._text(e); }
     // Nicht in eine laufende Eingabe hinein neu zeichnen
-    if (!this._form && !this._opt && !(this._s.dosis && this._s.dosis._form)) this._zeichnen();
+    if (!this._form && !this._opt) this._zeichnen();
+    else if (this._form) this._dosisZeile();
   }
-  // "Bisher ohne Änderung" mit Dosisänderung und Absetzen kommt aus dem Dosisverlauf (gesundheit-verlauf.js)
-  _dosisEinsetzen() {
-    const platz = this.shadowRoot.querySelector('[data-dosis]'); if (!platz) return;
-    if (!customElements.get('gesundheit-dosis-verlauf')) { customElements.whenDefined('gesundheit-dosis-verlauf').then(() => this._zeichnen()); return; }
-    if (!this._s.dosis) {
-      const d = this._s.dosis = document.createElement('gesundheit-dosis-verlauf');
-      d.setConfig({ ansicht: 'einstellungen' }); d.style.display = 'block'; d.style.marginBottom = '12px';
-      d.addEventListener('dosis-gespeichert', () => this._s.karte._laden());
-    }
-    this._s.dosis.hass = this._hass; platz.append(this._s.dosis);
+  _phase(name) { const m = (this._verlauf || {})[name]; return m && window.gesundheitPlus.gilt(m); }
+  _schluessel(m, bedarf) { return m.name + (bedarf ? window.gesundheitPlus.bedarf : ''); }
+  // Dosis und Zeiten stehen im Formular nur zum Lesen: geändert werden sie überall über dasselbe Formular mit Datum
+  _dosisBlock(m, bedarf) {
+    const G = window.gesundheitPlus, v = this._verlauf[this._schluessel(m, bedarf)];
+    if (!v) return '';
+    const plan = G.plan(v).filter((p) => p.ab > this._heute).map((p) => '<div class="grau">' + geEsc(G.planText(p)) + '</div>').join('');
+    return '<div class="gruppe">' + (bedarf ? 'Dosis' : 'Dosis und Zeiten') + '<div class="dosisblock"><span class="wert">' + geEsc(bedarf ? geDosis(m.dosierung) : geDosis(m.dosierung) + ' · ' + m.zeiten.join(', ') + ' · ' + geTage(m.wochentage)) + plan + '</span><span class="knoepfe">' + G.knoepfe(v, this._laeuft) + '</span></div></div>';
   }
-  _phase(name) { return (this._phasen[name] || []).filter((p) => p.ab <= this._heute).pop(); }
+  _dosisZeile() {
+    const f = this._form, alt = this.shadowRoot && this.shadowRoot.querySelector('.dosisblock'); if (!alt || !f.id) return;
+    const m = (f.bedarf ? this._p.bedarf : this._p.medikamente).find((x) => x.id === f.id); if (!m) return;
+    alt.parentElement.outerHTML = this._dosisBlock(m, f.bedarf);
+  }
 
   // Speichern mit gemeinsamer Behandlung von Fehler, Sperre und Neuladen
   async _tun(aktion, ok, fehlerZiel) {
@@ -142,23 +151,24 @@ class GesundheitEinstellungen extends HTMLElement {
   _formular() {
     const f = this._form, m = f.id && this._p.medikamente.concat(this._p.bedarf).find((x) => x.id === f.id), sperre = this._laeuft ? ' disabled' : '';
     let h = '<form><div class="felder"><label class="feld">Name<input type="text" data-f="name" maxlength="60" value="' + geEsc(f.name) + '"></label>'
-      + '<label class="feld">Dosis' + (f.bedarf ? '' : ' je Einnahme') + '<input type="text" data-f="dosierung" maxlength="60" value="' + geEsc(f.dosierung) + '" placeholder="z. B. 50mg"></label></div>';
+      + (m ? '' : '<label class="feld">Dosis' + (f.bedarf ? '' : ' je Einnahme') + '<input type="text" data-f="dosierung" maxlength="60" value="' + geEsc(f.dosierung) + '" placeholder="z. B. 50 mg"></label>') + '</div>'
+      + (m ? this._dosisBlock(m, f.bedarf) : '');
     if (f.bedarf) {
       h += '<div class="felder"><label class="feld">Höchstens Tage im Monat (0 = keine Grenze)<input type="number" min="0" max="31" data-f="max_tage" value="' + geEsc(f.max_tage) + '"></label>'
         + '<label class="feld">Höchstens Einnahmen am Tag (0 = keine Grenze)<input type="number" min="0" max="24" data-f="max_tag" value="' + geEsc(f.max_tag) + '"></label></div>';
     } else {
-      h += '<div class="gruppe">Einnahmezeiten<div class="zeiten">' + f.zeiten.map((z, i) => '<span class="zeit"><input type="time" data-z="' + i + '" value="' + geEsc(z) + '" aria-label="' + (i + 1) + '. Einnahmezeit">' + (f.zeiten.length > 1 ? '<button type="button" class="icon" data-a="zeit_weg" data-i="' + i + '" aria-label="Zeit ' + geEsc(z) + ' entfernen"><ha-icon icon="mdi:close"></ha-icon></button>' : '') + '</span>').join('')
+      if (!m) h += '<div class="gruppe">Einnahmezeiten<div class="zeiten">' + f.zeiten.map((z, i) => '<span class="zeit"><input type="time" data-z="' + i + '" value="' + geEsc(z) + '" aria-label="' + (i + 1) + '. Einnahmezeit">' + (f.zeiten.length > 1 ? '<button type="button" class="icon" data-a="zeit_weg" data-i="' + i + '" aria-label="Zeit ' + geEsc(z) + ' entfernen"><ha-icon icon="mdi:close"></ha-icon></button>' : '') + '</span>').join('')
         + '<button type="button" data-a="zeit_neu"><ha-icon icon="mdi:plus"></ha-icon>Zeit</button></div></div>'
-        + '<div class="gruppe">Wochentage' + this._knopfTage(f.wochentage, 'form') + '</div>'
-        + '<details' + (f.mehr ? ' open' : '') + '><summary>Zeitfenster</summary><div class="felder"><label class="feld">Früher bestätigen (Minuten vorher)<input type="number" min="0" max="720" data-f="frueher" value="' + geEsc(f.frueher) + '"></label>'
+        + '<div class="gruppe">Wochentage' + this._knopfTage(f.wochentage, 'form') + '</div>';
+      h += '<details' + (f.mehr ? ' open' : '') + '><summary>Zeitfenster</summary><div class="felder"><label class="feld">Früher bestätigen (Minuten vorher)<input type="number" min="0" max="720" data-f="frueher" value="' + geEsc(f.frueher) + '"></label>'
         + '<label class="feld">Gilt als verpasst nach (Minuten)<input type="number" min="5" max="1440" data-f="verpasst_nach" value="' + geEsc(f.verpasst_nach) + '"></label></div></details>';
     }
+    h += '<details data-d="plan"' + (f.planAuf ? ' open' : '') + '><summary>Angaben für den Medikationsplan</summary><div class="felder">'
+      + GE_PLAN.map((x) => '<label class="feld">' + x[1] + '<input type="text" data-p="' + x[0] + '" maxlength="200" value="' + geEsc(f.plan[x[0]] || '') + '" placeholder="' + x[2] + '"></label>').join('') + '</div></details>';
     if (f.fehler) h += '<div class="fehler" role="alert">' + geEsc(f.fehler) + '</div>';
     h += '<div class="knoepfe"><button type="submit" class="voll"' + sperre + '>' + (this._laeuft ? 'Speichert …' : f.id ? 'Speichern' : 'Hinzufügen') + '</button><button type="button" data-a="abbrechen"' + sperre + '>Abbrechen</button>';
     if (m) {
-      const p = !f.bedarf && this._phase(m.name), doppelt = !f.bedarf && this._p.medikamente.some((x) => x.id !== m.id && x.name === m.name && x.aktiv);
-      if (!f.bedarf && !doppelt && !(p && p.art === 'abgesetzt')) h += '<button type="button" class="schub' + (f.frage === 'absetzen' ? ' rot sicher' : '') + '" data-a="absetzen"' + sperre + '><ha-icon icon="mdi:close-octagon-outline"></ha-icon>' + (f.frage === 'absetzen' ? 'Ab heute abgesetzt?' : 'Absetzen') + '</button>';
-      h += '<button type="button" class="rot' + (f.frage === 'loeschen' ? ' sicher' : '') + (h.indexOf('data-a="absetzen"') < 0 ? ' schub' : '') + '" data-a="loeschen"' + sperre + '><ha-icon icon="mdi:delete-outline"></ha-icon>' + (f.frage === 'loeschen' ? 'Endgültig löschen?' : 'Löschen') + '</button>';
+      h += '<button type="button" class="rot' + (f.frage === 'loeschen' ? ' sicher' : '') + ' schub" data-a="loeschen"' + sperre + '><ha-icon icon="mdi:delete-outline"></ha-icon>' + (f.frage === 'loeschen' ? 'Endgültig löschen?' : 'Löschen') + '</button>';
     }
     h += '</div>';
     if (m && !f.bedarf && m.verpasst.length) {
@@ -174,26 +184,35 @@ class GesundheitEinstellungen extends HTMLElement {
   _medikamente() {
     const L = this._p.medikamente;
     const alt = (m) => !m.aktiv && (L.some((x) => x.name === m.name && x.aktiv) || (this._phase(m.name) || {}).art === 'abgesetzt');
+    const G = window.gesundheitPlus, gezeigt = new Set();
+    // Fragen, Planung und Rückgängig einmal je Medikament, auch wenn alte und neue Dosis zwei Einträge sind
+    const zusatz = (m) => {
+      const v = this._verlauf[m.name];
+      if (!v || gezeigt.has(m.name)) return '';
+      gezeigt.add(m.name);
+      const plan = G.plan(v).filter((p) => p.ab > this._heute).map((p) => '<div class="grau plan"><ha-icon icon="mdi:calendar-clock"></ha-icon>' + geEsc(G.planText(p)) + '</div>').join('');
+      const t = plan + G.fragen(v, this._laeuft) + G.zurueck(v);
+      return t ? '<div class="zusatz">' + t + '</div>' : '';
+    };
     const zeile = (m) => {
       const p = this._phase(m.name);
       const wann = m.aktiv ? m.zeiten.join(', ') + ' · ' + geTage(m.wochentage) : alt(m) ? (p && p.art === 'abgesetzt' ? 'abgesetzt seit ' + geDatum(p.ab) : 'frühere Dosis') : 'Erinnerungen aus' + (p && p.art === 'pause' ? ' seit ' + geDatum(p.ab) : '');
       return '<div class="eintrag"><div class="zeile"><span class="name">' + geEsc(m.name) + '</span><span class="werte dosis">' + geEsc(geDosis(m.dosierung)) + '</span><span class="grau wann">' + geEsc(wann) + '</span>'
-        + this._schalter('data-s="aktiv" data-id="' + m.id + '"', m.aktiv, 'Erinnerungen für ' + m.name + ' ' + m.dosierung) + this._stift(m) + '</div>' + this._offen(m.id) + '</div>';
+        + this._schalter('data-s="aktiv" data-id="' + m.id + '"', m.aktiv, 'Erinnerungen für ' + m.name + ' ' + m.dosierung) + this._stift(m) + '</div>' + zusatz(m) + this._offen(m.id) + '</div>';
     };
     const jetzt = L.filter((m) => !alt(m)), frueher = L.filter(alt);
     return this._kopf('Medikamente', 'Neues Medikament', false)
       + (jetzt.length ? '<div class="karte">' + jetzt.map(zeile).join('') + '</div>' : '<p class="grau">Noch kein Medikament eingetragen.</p>')
-      + '<div data-dosis></div>'
       + (frueher.length ? '<details class="karte" data-d="alt"' + (this._altAuf || (this._form && frueher.some((m) => m.id === this._form.id)) ? ' open' : '') + '><summary>Abgesetzt oder frühere Dosis (' + frueher.length + ')</summary>' + frueher.map(zeile).join('') + '</details>' : '')
-      + '<p class="grau">Der Schalter stellt die Erinnerungen an oder aus. Jede Änderung steht danach im <button class="link" data-a="verlauf">Dosisverlauf</button>.</p>';
+      + '<p class="grau">Der Schalter stellt die Erinnerungen an oder aus. Dosis ändern und Absetzen: auf den Stift tippen. Jede Änderung steht danach im <button class="link" data-a="verlauf">Dosisverlauf</button>.</p>';
   }
   _bedarf() {
     const L = this._p.bedarf;
     return this._kopf('Bei Bedarf', 'Neues Bedarfsmedikament', true)
       + (L.length ? '<div class="karte">' + L.map((m) => {
-        const p = (this._phasen[m.name + ' (bei Bedarf)'] || [])[0];
+        const v = this._verlauf[this._schluessel(m, true)], p = v && v.phasen[0], g = v && window.gesundheitPlus.gilt(v);
         const zahl = m.tage_monat || m.max_tage ? 'diesen Monat an ' + m.tage_monat + (m.max_tage ? ' von höchstens ' + m.max_tage : '') + (m.tage_monat === 1 && !m.max_tage ? ' Tag' : ' Tagen') : 'diesen Monat nicht genommen';
-        return '<div class="eintrag"><div class="zeile b"><span class="name">' + geEsc(m.name) + '</span><span class="werte dosis">' + geEsc(geDosis(m.dosierung)) + (m.max_tag ? '<span class="grau"> · höchstens ' + m.max_tag + '× am Tag</span>' : '') + '</span><span class="grau wann">' + zahl + (p ? ' · seit ' + geDatum(p.ab) : '') + '</span>' + this._stift(m) + '</div>' + this._offen(m.id) + '</div>';
+        return '<div class="eintrag"><div class="zeile b"><span class="name">' + geEsc(m.name) + '</span><span class="werte dosis">' + geEsc(geDosis(m.dosierung)) + (m.max_tag ? '<span class="grau"> · höchstens ' + m.max_tag + '× am Tag</span>' : '') + '</span><span class="grau wann">' + (g && g.art === 'abgesetzt' ? 'abgesetzt seit ' + geDatum(g.ab) : zahl + (p ? ' · seit ' + geDatum(p.ab) : '')) + '</span>' + this._stift(m) + '</div>' + (v && (v.zurueck || (v.fragen || []).length) ? '<div class="zusatz">' + window.gesundheitPlus.fragen(v, this._laeuft) + window.gesundheitPlus.zurueck(v) + '</div>' : '') + this._offen(m.id) + '</div>';
       }).join('') + '</div>' : '<p class="grau">Noch kein Bedarfsmedikament eingetragen.</p>')
       + '<p class="grau">Richtwert (ICHD-3): Triptane und Kombinationspräparate an 10 oder mehr, einfache Schmerzmittel an 15 oder mehr Tagen im Monat über mehr als 3 Monate gelten als Risiko für Kopfschmerz durch Medikamentenübergebrauch. Keine Diagnose.</p>';
   }
@@ -240,16 +259,16 @@ class GesundheitEinstellungen extends HTMLElement {
       s.addEventListener('input', (ev) => this._eingabe(ev));
       s.addEventListener('change', (ev) => this._geaendert(ev));
       s.addEventListener('submit', (ev) => { ev.preventDefault(); this._speichern(); });
-      s.addEventListener('toggle', (ev) => { if (ev.target.dataset.d === 'alt') this._altAuf = ev.target.open; else if (this._form) this._form.mehr = ev.target.open; }, true);
+      s.addEventListener('toggle', (ev) => { if (ev.target.dataset.d === 'alt') this._altAuf = ev.target.open; else if (ev.target.dataset.d === 'plan') { if (this._form) this._form.planAuf = ev.target.open; } else if (this._form) this._form.mehr = ev.target.open; }, true);
     }
-    const css = '<style>' + GE_CSS + '.link{min-height:0;border:0;padding:0;border-radius:4px;font-size:inherit;text-decoration:underline;display:inline}</style>';
+    const css = '<style>' + GE_CSS + '.link{min-height:0;border:0;padding:0;border-radius:4px;font-size:inherit;text-decoration:underline;display:inline}' + GE_ZUSATZ_CSS + '</style>';
+    if (!window.gesundheitPlus) { setTimeout(() => this._zeichnen(), 50); return; }
     if (!this._p) { this.shadowRoot.innerHTML = css + '<div class="karte luft">' + geEsc(this._fehler || 'Wird geladen …') + '</div>'; return; }
     const inhalt = { medikamente: '_medikamente', bedarf: '_bedarf', messwerte: '_messwerte', erinnerungen: '_erinnerungen' }[this._reiter];
     // Eingabefeld mit dem Fokus nach dem Neuzeichnen wieder auswählen
     const akt = this.shadowRoot.activeElement, merk = akt && akt.dataset.o ? akt.dataset : null, rolle = this.shadowRoot.querySelector('.reiter'), links = rolle ? rolle.scrollLeft : 0;
     this.shadowRoot.innerHTML = css + '<div class="reiter" role="group" aria-label="Bereich">' + GE_REITER.map((r) => '<button data-a="reiter" data-r="' + r[0] + '" aria-pressed="' + (r[0] === this._reiter) + '"><ha-icon icon="' + r[2] + '"></ha-icon>' + r[1] + '</button>').join('') + '</div>'
       + (this._fehler ? '<div class="karte luft fehler">' + geEsc(this._fehler) + '</div>' : '') + this[inhalt]();
-    this._dosisEinsetzen();
     // Am Handy passen nicht alle Reiter nebeneinander: den gewählten ins Bild holen
     const leiste = this.shadowRoot.querySelector('.reiter'), gew = leiste.querySelector('[aria-pressed="true"]');
     leiste.scrollLeft = links;
@@ -261,6 +280,8 @@ class GesundheitEinstellungen extends HTMLElement {
   /* ---------------------------------------------------------------- Eingaben */
   _oeffnen(m, bedarf) {
     this._form = m ? { id: m.id, bedarf, name: m.name, dosierung: m.dosierung } : { id: null, bedarf, name: '', dosierung: '' };
+    const z = m && ((this._plan && this._plan.zeilen) || []).find((x) => x.name === this._schluessel(m, bedarf));
+    this._form.plan = z ? Object.assign({}, z.angaben) : {}; this._form.planAlt = JSON.stringify(this._form.plan);
     if (bedarf) Object.assign(this._form, { max_tage: m ? m.max_tage : 0, max_tag: m ? m.max_tag : 0 });
     else Object.assign(this._form, m ? { zeiten: m.zeiten.slice(), wochentage: m.wochentage.slice(), frueher: m.frueher, verpasst_nach: m.verpasst_nach, verpasst: m.verpasst[0] } : { zeiten: ['08:00'], wochentage: [0, 1, 2, 3, 4, 5, 6], frueher: 30, verpasst_nach: 120 });
     this._zeichnen();
@@ -268,7 +289,7 @@ class GesundheitEinstellungen extends HTMLElement {
   }
   _eingabe(ev) {
     const t = ev.target, f = this._form;
-    if (f && t.closest('form')) { if (t.dataset.z != null) f.zeiten[+t.dataset.z] = t.value; else if (t.dataset.f) f[t.dataset.f] = t.value; }
+    if (f && t.closest('form')) { if (t.dataset.z != null) f.zeiten[+t.dataset.z] = t.value; else if (t.dataset.p) f.plan[t.dataset.p] = t.value; else if (t.dataset.f) f[t.dataset.f] = t.value; }
   }
   _setze(pfad, wert) { if (!this._opt) this._opt = { w: {} }; this._opt.w[pfad] = wert; this._opt.fehler = null; this._zeichnen(); }
   _geaendert(ev) {
@@ -282,13 +303,19 @@ class GesundheitEinstellungen extends HTMLElement {
   }
   async _speichern() {
     const f = this._form; if (!f || this._laeuft) return;
-    const d = { name: f.name.trim(), dosierung: f.dosierung.trim() };
+    const d = { name: f.name.trim() };
+    if (!f.id) d.dosierung = f.dosierung.trim();
     const felder = f.bedarf ? ['max_tage', 'max_tag'] : ['frueher', 'verpasst_nach'];
     if (felder.some((k) => f[k] === '' || !Number.isInteger(Number(f[k])) || Number(f[k]) < 0)) { f.fehler = 'Bitte ganze Zahlen eintragen.'; this._zeichnen(); return; }
     felder.forEach((k) => { d[k] = Number(f[k]); });
-    if (!f.bedarf) { d.zeiten = f.zeiten.filter(Boolean); d.wochentage = f.wochentage; }
+    if (!f.bedarf && !f.id) { d.zeiten = f.zeiten.filter(Boolean); d.wochentage = f.wochentage; }
     if (f.id) d.id = f.id; else { d.person = this._p.id; d.bedarf = f.bedarf; }
-    await this._tun(() => this._dienst('medikament_speichern', d), d.name + ': gespeichert', f);
+    await this._tun(async () => {
+      await this._dienst('medikament_speichern', d);
+      if (JSON.stringify(f.plan) === f.planAlt) return;
+      await this._dienst('dosis_verlauf'); // nimmt einen neuen Namen auch in die Angaben mit
+      await this._dienst('plan_angaben', Object.assign({ person: this._p.id, name: this._schluessel(d, f.bedarf) }, f.plan));
+    }, d.name + ': gespeichert', f);
   }
   async _optSpeichern() {
     const o = this._opt; if (!o) return;
@@ -307,7 +334,7 @@ class GesundheitEinstellungen extends HTMLElement {
   }
 
   _klick(ev) {
-    const b = ev.target.closest('button'); if (!b || b.disabled) return;
+    const b = ev.target.closest('button'); if (!b || b.disabled || window.gesundheitPlus.klick(this._hass, b)) return;
     const a = b.dataset.a, f = this._form, alle = this._p ? this._p.medikamente.concat(this._p.bedarf) : [];
     if (a === 'reiter') {
       if (this._opt && b.dataset.r !== this._reiter) { this._melden('Bitte erst speichern oder verwerfen'); return; }
@@ -320,16 +347,13 @@ class GesundheitEinstellungen extends HTMLElement {
     else if (a === 'tag') {
       const i = +b.dataset.i, um = (l) => (l.indexOf(i) >= 0 ? l.filter((x) => x !== i) : l.concat(i).sort());
       if (b.dataset.z === 'form') { f.wochentage = um(f.wochentage); this._zeichnen(); } else { const m = this._p.messwerte.find((x) => x.key === b.dataset.z.split('.')[1]); this._setze(b.dataset.z, um(this._wert(b.dataset.z, m.wochentage.length ? m.wochentage : [0, 1, 2, 3, 4, 5, 6]))); }
-    } else if ((a === 'loeschen' || a === 'absetzen') && f.frage !== a) { f.frage = a; this._zeichnen(); }
+    } else if (a === 'loeschen' && f.frage !== a) { f.frage = a; this._zeichnen(); }
     else if (a === 'loeschen') { const m = alle.find((x) => x.id === f.id); this._tun(() => this._dienst('medikament_loeschen', { id: f.id }), m.name + ': gelöscht', f); }
-    else if (a === 'absetzen') {
-      const m = alle.find((x) => x.id === f.id);
-      this._tun(async () => { await this._dienst('dosis_eintragen', { name: m.name, art: 'abgesetzt', ab: this._heute }); await this._dienst('medikament_speichern', { id: m.id, aktiv: false }); }, m.name + ': abgesetzt', f);
-    } else if (a === 'nachtragen') { const m = alle.find((x) => x.id === f.id); this._tun(() => this._dienst('mark_taken', { entity_id: m.status, scheduled: f.verpasst }, false), m.name + ': nachgetragen', f); }
+    else if (a === 'nachtragen') { const m = alle.find((x) => x.id === f.id); this._tun(() => this._dienst('mark_taken', { entity_id: m.status, scheduled: f.verpasst }, false), m.name + ': nachgetragen', f); }
     else if (a === 'opt_speichern') this._optSpeichern();
     else if (a === 'opt_weg') { this._opt = null; this._zeichnen(); }
     else if (a === 'verlauf') window.gesundheitPlusVerlauf();
   }
 }
-['_p', '_phasen', '_heute', '_fehler', '_form', '_opt', '_laeuft', '_reiter', '_altAuf'].forEach((k) => Object.defineProperty(GesundheitEinstellungen.prototype, k, { get() { return this._s[k]; }, set(v) { this._s[k] = v; } }));
+['_p', '_verlauf', '_plan', '_heute', '_fehler', '_form', '_opt', '_laeuft', '_reiter', '_altAuf'].forEach((k) => Object.defineProperty(GesundheitEinstellungen.prototype, k, { get() { return this._s[k]; }, set(v) { this._s[k] = v; } }));
 if (!customElements.get('gesundheit-einstellungen')) customElements.define('gesundheit-einstellungen', GesundheitEinstellungen);

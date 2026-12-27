@@ -20,6 +20,8 @@ Medikamente, Körperwerte, Körperwaage und Schmerz-Tagebuch in einer Integratio
 - **Medikamente** mit festen Zeiten, je Wochentag. Die Erinnerung kommt aufs Handy und lässt sich dort bestätigen, verschieben oder auslassen.
 - **Bei Bedarf**: Einnahmen erfassen und vor einer Grenze pro Tag oder Monat gewarnt werden.
 - **Weitergeben**: Reagiert niemand, bekommt eine andere Person Bescheid.
+- **Dosis ändern und absetzen**: überall mit demselben Formular, auch im Voraus und mit „Rückgängig“. Vor einem geplanten Absetzen fragt Gesundheit+ immer nach.
+- **Medikationsplan**: füllt sich aus deinen Erinnerungen, zum Drucken und als PDF.
 - **Dosisverlauf**: wann sich eine Dosis geändert hat, Pausen und Absetzen.
 - **Körperwerte**: Gewicht, Bauchumfang, Blutdruck und BMI mit Erinnerung und Trend.
 - **Körperwaage** (Fitdays) direkt über Bluetooth: Gewicht, Körperfett, Wasser, Muskeln, Knochen. Ohne Cloud, ohne Hersteller-App.
@@ -117,6 +119,8 @@ Medications, body measurements, body scale and pain diary in one integration for
 - **Medications** with fixed times per weekday. Reminders arrive on your phone, where you can confirm, snooze or skip them.
 - **On demand**: log intakes and get a warning before a daily or monthly limit.
 - **Escalation**: if nobody reacts, another person is notified.
+- **Change dose and stop**: the same form everywhere, also in advance and with undo. Before a planned stop Gesundheit+ always asks.
+- **Medication plan**: fills itself from your reminders, for printing and as PDF.
 - **Dose timeline**: dose changes, breaks and stops.
 - **Measurements**: weight, waist, blood pressure and BMI with reminders and trends.
 - **Body scale** (Fitdays) directly via Bluetooth: weight, body fat, water, muscles, bones. No cloud, no vendor app.

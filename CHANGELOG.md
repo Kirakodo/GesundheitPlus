@@ -1,5 +1,27 @@
 # Changelog
 
+## 3.2.0
+
+- „Dosis ändern“ und „Absetzen“ funktionieren jetzt überall gleich: auf der Seite der Person, in der Statistik, in den Einstellungen und als Aktion. Vor dem Speichern steht da, was passiert, danach geht „Rückgängig“.
+- Eine Dosis lässt sich im Voraus ändern. Am Stichtag stellt sich die Erinnerung von selbst um.
+- Geplantes Absetzen passiert nie von selbst: Am Stichtag fragt Gesundheit+ nach und erinnert weiter, bis du antwortest
+- Jede Tageszeit kann eine eigene Dosis haben
+- Medikamente stehen kompakt in einer Karte, eine Zeile je Medikament. Antippen öffnet alles Weitere.
+- Neu: Medikationsplan zum Drucken und als PDF. Er füllt sich aus deinen Erinnerungen, Handelsname, Stärke, Form, Hinweis und Grund kannst du ergänzen.
+- Einnahmen und ausgelassene Dosen lassen sich 30 Minuten lang zurücknehmen
+- Neue Uhrzeiten erzeugen für den laufenden Tag keine falschen verpassten Dosen mehr
+
+---
+
+- "Change dose" and "Stop" now work the same everywhere: on the page of the person, in the statistics, in the settings and as an action. The form shows what will happen before you save, and you can undo it afterwards.
+- A dose can be changed in advance. The reminder switches on that day.
+- A planned stop never happens on its own: Gesundheit+ asks on that day and keeps reminding until you answer
+- Every time of day can have its own dose
+- Medications are shown in one compact card, one row each. Tap a row for more.
+- New: medication plan for printing and as PDF. It fills itself from your reminders, brand name, strength, form, note and reason can be added.
+- Intakes and skipped doses can be undone for 30 minutes
+- New times no longer create false missed doses for the current day
+
 ## 3.1.0
 
 - Neu: Blutmessgerät FORA 6 Connect direkt über Bluetooth, ohne Cloud und ohne Hersteller-App. Blutzucker, Keton, Harnsäure, Cholesterin, Hämoglobin und Hämatokrit landen nach dem Messen von selbst bei der Person.

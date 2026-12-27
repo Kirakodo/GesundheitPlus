@@ -11,7 +11,7 @@
  *   gesundheit-statistik-seite, gesundheit-wiegungen-card, gesundheit-blutwerte-card
  */
 
-// Version und Fingerabdruck stehen in der Adresse; die beiden Zusatzdateien bekommen dieselbe
+// Version und Fingerabdruck stehen in der Adresse; die Zusatzdateien bekommen dieselbe
 const GP_ADRESSE = new URL(import.meta.url);
 const GP_VERSION = GP_ADRESSE.searchParams.get('v') || '';
 
@@ -24,17 +24,22 @@ function gpDefinieren(name, klasse) {
   gpBereit.then(function () { if (!window.customElements.get(name)) window.customElements.define(name, klasse); });
 }
 gpBereit.then(function () {
-  import('./gesundheit-verlauf.js' + GP_ADRESSE.search);
-  import('./gesundheit-einstellungen.js' + GP_ADRESSE.search);
+  // Der Dosisverlauf stellt das gemeinsame Formular bereit (window.gesundheitPlus), die anderen bauen darauf auf
+  import('./gesundheit-verlauf.js' + GP_ADRESSE.search).then(function () {
+    ['einstellungen', 'medikamente', 'plan'].forEach(function (d) { import('./gesundheit-' + d + '.js' + GP_ADRESSE.search); });
+  });
 });
 // Erster Teil der Adresse: das Dashboard, auf dem die Karte gerade liegt
 function gpBasis() { return '/' + location.pathname.split('/')[1]; }
 // Dosisverlauf öffnen. Die Karte kann auf jedem Dashboard liegen, die Statistik gibt es nur im Dashboard von Gesundheit+.
 const gpEigene = new Set();
-window.gesundheitPlusVerlauf = function () {
+window.gesundheitPlusVerlauf = function () { gpGehe('/statistik#medikamente'); };
+window.gesundheitPlusPlan = function (id) { gpGehe('/' + gpPlanPfad(id, (gpQuellenStand || []).length)); };
+function gpPlanPfad(id, anzahl) { return anzahl > 1 ? 'medikationsplan-' + id.slice(-6).toLowerCase() : 'medikationsplan'; }
+function gpGehe(ziel) {
   const p = (gpQuellenStand || []).find(function (x) { return x.dashboard; });
   const basis = gpEigene.has(gpBasis()) ? gpBasis() : '/' + (p ? p.dashboard : 'gesundheit-plus');
-  history.pushState(null, '', basis + '/statistik#medikamente');
+  history.pushState(null, '', basis + ziel);
   window.dispatchEvent(new CustomEvent('location-changed'));
 };
 function gpDienst(hass, service, daten) {
@@ -114,7 +119,7 @@ function gpEsc(s) {
 
 /* ------------------------------------------------------------------ Strategie */
 
-let gpAbo = null;
+let gpAbo = null, gpGezeigt = '', gpConfig = {};
 // Die Einstellungsseite liest ihre Werte selbst; ein Neuladen würde dort Eingaben verwerfen und wartet bis zum Verlassen.
 const gpBeimBearbeiten = function () { return /-(verwalten|manage)$/.test(location.pathname); };
 
@@ -132,7 +137,15 @@ function gpAboStarten(hass, seiten) {
   if (gpAbo || !hass || !hass.connection) return;
   const basis = gpBasis();
   let warte = null;
-  const neu = function () { clearTimeout(warte); warte = setTimeout(function () { gpNeuLaden(basis); }, 1500); };
+  // Nur neu laden, wenn die Seiten wirklich anders aussehen. Während eine Person nach einer Änderung neu geladen
+  // wird, fehlt sie kurz: deshalb ein zweites Mal nachsehen.
+  const pruefen = async function (nochmal) {
+    if (gpBasis() !== basis) return;
+    const cfg = await GesundheitPlusStrategy.generate(gpConfig, hass);
+    if (JSON.stringify(cfg) === gpGezeigt) return;
+    if (nochmal) warte = setTimeout(function () { pruefen(false); }, 3000); else gpNeuLaden(basis);
+  };
+  const neu = function () { clearTimeout(warte); warte = setTimeout(function () { pruefen(true); }, 1500); };
   gpAbo = hass.connection.subscribeMessage(neu, { type: 'gesundheit_plus/dashboard/subscribe' }).catch(function () { gpAbo = null; });
   if (seiten) hass.connection.subscribeEvents(function (ev) { if (ev.data && ev.data.url_path === seiten) neu(); }, 'lovelace_updated').catch(function () { /* nur für Administratoren */ });
 }
@@ -251,7 +264,11 @@ function gpBlutErgaenzen(hass, vorn, personen) {
 
 class GesundheitPlusStrategy {
   static async generate(config, hass) {
-    config = config || {};
+    const cfg = await this._seiten(config || {}, hass);
+    if (!gpGezeigt) { gpGezeigt = JSON.stringify(cfg); gpConfig = config || {}; }
+    return cfg;
+  }
+  static async _seiten(config, hass) {
     gpEigene.add(gpBasis());
     let cfg, personen;
     try {
@@ -283,7 +300,11 @@ class GesundheitPlusStrategy {
           if (idx < 0 && ent && ent.translation_key === 'any_due') { idx = i; person = st.attributes.person; }
         });
       });
-      if (idx >= 0) view.sections.splice(idx, 1, { type: 'grid', cards: [{ type: 'custom:gesundheit-faellig-card', person: person || view.title }] });
+      // Darauf folgt "Heute" mit vier Kacheln je Medikament: stattdessen eine Zeile je Medikament
+      if (idx >= 0) {
+        view.sections.splice(idx, 2, { type: 'grid', cards: [{ type: 'custom:gesundheit-faellig-card', person: person || view.title, kompakt: true, grid_options: { columns: 'full' } }] },
+          { type: 'grid', cards: [{ type: 'custom:gesundheit-medikamente-card', person: person || view.title, grid_options: { columns: 'full' } }] });
+      }
     });
     let vorn;
     if (config.seiten) {
@@ -297,6 +318,10 @@ class GesundheitPlusStrategy {
     const blut = gpBlutErgaenzen(hass, vorn, personen);
     const statistik = vorn.find(function (v) { return v.path === 'statistik'; });
     if (statistik) gpDiagrammeUmziehen(views, statistik, blut);
+    personen.forEach(function (p) {
+      views.push({ title: personen.length > 1 ? 'Medikationsplan (' + p.name + ')' : 'Medikationsplan', path: gpPlanPfad(p.id, personen.length), icon: 'mdi:file-document-outline', type: 'sections', max_columns: 3,
+        sections: [{ type: 'grid', column_span: 3, cards: [{ type: 'custom:gesundheit-plan-card', person: p.id, grid_options: { columns: 'full' } }] }] });
+    });
     cfg.views = vorn.concat(Array.isArray(config.ansichten) ? config.ansichten : [], views);
     return cfg;
   }
@@ -320,6 +345,8 @@ class GesundheitFaelligCard extends HTMLElement {
 
   getCardSize() { return 4; }
   getGridOptions() { return { columns: 12, min_columns: 6 }; }
+  connectedCallback() { this._neu = () => this._historie(); window.addEventListener('gesundheit-dosis', this._neu); }
+  disconnectedCallback() { window.removeEventListener('gesundheit-dosis', this._neu); }
 
   set hass(hass) {
     this._hass = hass;
@@ -390,8 +417,8 @@ class GesundheitFaelligCard extends HTMLElement {
       liste.sort(function (x, y) { return x.scheduled < y.scheduled ? 1 : -1; });
       this._verpasst = liste;
       const v = await this._hass.callWS({ type: 'call_service', domain: 'gesundheit_plus', service: 'dosis_verlauf', service_data: {}, return_response: true });
-      this._phasen = {};
-      v.response.medis.forEach((m) => { this._phasen[m.name] = m.phasen.filter(function (p) { return p.ab <= v.response.heute; }).pop(); });
+      this._phasen = {}; this._medis = {};
+      v.response.medis.forEach((m) => { this._medis[m.name] = m; this._phasen[m.name] = m.phasen.find(function (p) { return p.id === m.gilt; }); });
     } catch (e) {
       this._verpasst = [];
       this._fehlerHist = (e && e.message) || String(e);
@@ -403,10 +430,12 @@ class GesundheitFaelligCard extends HTMLElement {
     this.dispatchEvent(new CustomEvent('hass-notification', { detail: { message: text }, bubbles: true, composed: true }));
   }
 
-  async _dienst(domain, service, data, ok) {
+  // zurueck: Entität, deren Bestätigung sich aus der Meldung heraus zurücknehmen lässt
+  async _dienst(domain, service, data, ok, zurueck) {
     try {
       await this._hass.callService(domain, service, data);
-      if (ok) this._melden(ok);
+      if (ok && zurueck && window.gesundheitPlus) window.gesundheitPlus.melden(ok, { text: 'Rückgängig', action: () => this._dienst('gesundheit_plus', 'undo', { entity_id: zurueck }, 'Zurückgenommen') });
+      else if (ok) this._melden(ok);
     } catch (e) {
       this._melden('Fehler: ' + ((e && e.message) || e));
     }
@@ -442,12 +471,12 @@ class GesundheitFaelligCard extends HTMLElement {
 
   _klick(ev) {
     const b = ev.target.closest('button');
-    if (!b) return;
+    if (!b || (window.gesundheitPlus && window.gesundheitPlus.klick(this._hass, b))) return;
     const akt = b.dataset.a;
     const id = b.dataset.id;
     const m = this._meds().filter(function (x) { return x.id === id; })[0];
     if (akt === 'nehmen' && m) {
-      this._dienst('gesundheit_plus', 'mark_taken', { entity_id: id }, m.name + ': eingenommen');
+      this._dienst('gesundheit_plus', 'mark_taken', { entity_id: id }, m.name + ': eingenommen', id);
     } else if (akt === 'verschieben') {
       this._offen = {}; this._offen[id] = 'verschieben'; this._render();
     } else if (akt === 'min' && m) {
@@ -459,11 +488,8 @@ class GesundheitFaelligCard extends HTMLElement {
       this._dienst('switch', 'turn_off', { entity_id: m.schalter }, m.name + ': pausiert');
     } else if (akt === 'fortsetzen' && m && m.schalter) {
       this._dienst('switch', 'turn_on', { entity_id: m.schalter }, m.name + ': fortgesetzt');
-    } else if (akt === 'absetzen') {
-      this._offen = {}; this._offen[id] = 'absetzen'; this._render();
-    } else if (akt === 'absetzen_ja' && m) {
-      const p = this._phasen[m.name];
-      this._dienst('gesundheit_plus', 'dosis_eintragen', { name: m.name, art: 'abgesetzt', ab: p.ab, id: p.id }, m.name + ': als abgesetzt eingetragen');
+    } else if (akt === 'auslassen' && m) {
+      this._dienst('gesundheit_plus', 'skip', { entity_id: id }, m.name + ': ausgelassen', id);
     } else if (akt === 'verlauf') {
       window.gesundheitPlusVerlauf();
     } else if (akt === 'alle_nehmen' || akt === 'alle_nachtragen') {
@@ -505,7 +531,10 @@ class GesundheitFaelligCard extends HTMLElement {
     const alleP = meds.filter(function (m) { return m.pausiert; });
     const frueher = alleP.filter(istAlt), pausiert = alleP.filter(function (m) { return !istAlt(m); });
     const offen = this._offen || {};
+    // Kompakt: Pausiertes, Abgesetztes und der Dosisverlauf stehen in der Medikamentenliste direkt darunter
+    const kompakt = !!this._config.kompakt, G = window.gesundheitPlus;
     let h = '';
+    if (G && this._medis) h += Object.keys(this._medis).filter(function (n) { return meds.some(function (m) { return m.name === G.name(n); }); }).map((n) => G.fragen(this._medis[n])).join('');
 
     h += '<div class="kopf"><ha-icon icon="mdi:pill"></ha-icon><span>Jetzt fällig</span></div>';
     if (this._busy) h += '<div class="leer">Wird eingetragen …</div>';
@@ -540,7 +569,8 @@ class GesundheitFaelligCard extends HTMLElement {
           h += '<div class="knoepfe">'
             + '<button class="gruen" data-a="nehmen" data-id="' + m.id + '"><ha-icon icon="mdi:check"></ha-icon>Einnehmen</button>'
             + '<button data-a="verschieben" data-id="' + m.id + '"><ha-icon icon="mdi:clock-outline"></ha-icon>Verschieben</button>'
-            + (m.schalter ? '<button data-a="pausieren" data-id="' + m.id + '"><ha-icon icon="mdi:pause"></ha-icon>Pausieren</button>' : '')
+            + '<button data-a="auslassen" data-id="' + m.id + '"><ha-icon icon="mdi:skip-next"></ha-icon>Auslassen</button>'
+            + (m.schalter && !kompakt ? '<button data-a="pausieren" data-id="' + m.id + '"><ha-icon icon="mdi:pause"></ha-icon>Pausieren</button>' : '')
             + '</div>';
         }
         h += '</div>';
@@ -569,18 +599,16 @@ class GesundheitFaelligCard extends HTMLElement {
       });
     }
 
-    if (pausiert.length) {
+    if (pausiert.length && !kompakt) {
       h += '<div class="kopf"><ha-icon icon="mdi:pause-circle-outline"></ha-icon><span>Pausiert</span></div>';
       pausiert.forEach(function (m) {
         h += '<div class="med"><div class="titel"><b>' + gpEsc(m.name) + '</b> <span class="dosis">' + gpEsc(m.dosis) + '</span>'
           + '<div class="info">keine Erinnerungen</div></div>'
-          + (offen[m.id] === 'absetzen'
-            ? '<div class="knoepfe"><span class="frage">Als abgesetzt eintragen' + (phasen[m.name] ? ', seit ' + gpTag(phasen[m.name].ab) : '') + '?</span><button class="rot" data-a="absetzen_ja" data-id="' + m.id + '">Ja, abgesetzt</button><button class="grau" data-a="abbrechen">Abbrechen</button></div></div>'
-            : '<div class="knoepfe"><button data-a="fortsetzen" data-id="' + m.id + '"><ha-icon icon="mdi:play"></ha-icon>Fortsetzen</button>'
-              + (phasen[m.name] && phasen[m.name].art === 'pause' ? '<button data-a="absetzen" data-id="' + m.id + '"><ha-icon icon="mdi:close-octagon-outline"></ha-icon>Abgesetzt</button>' : '') + '</div></div>');
+          + '<div class="knoepfe"><button data-a="fortsetzen" data-id="' + m.id + '"><ha-icon icon="mdi:play"></ha-icon>Fortsetzen</button>'
+          + (G ? '<button data-gv="abgesetzt" data-n="' + gpEsc(m.name) + '"><ha-icon icon="mdi:close-octagon-outline"></ha-icon>Absetzen</button>' : '') + '</div></div>';
       });
     }
-    if (frueher.length) {
+    if (frueher.length && !kompakt) {
       h += '<details' + (this._altAuf ? ' open' : '') + '><summary>Abgesetzt oder frühere Dosis (' + frueher.length + ')</summary>';
       frueher.forEach(function (m) {
         const p = phasen[m.name], ab = p && p.art === 'abgesetzt';
@@ -589,10 +617,11 @@ class GesundheitFaelligCard extends HTMLElement {
       });
       h += '</details>';
     }
-    h += '<div class="knoepfe"><button data-a="verlauf"><ha-icon icon="mdi:chart-timeline"></ha-icon>Dosisverlauf ansehen</button></div>';
+    if (!kompakt) h += '<div class="knoepfe"><button data-a="verlauf"><ha-icon icon="mdi:chart-timeline"></ha-icon>Dosisverlauf ansehen</button></div>';
 
     this.shadowRoot.innerHTML = '<style>'
-      + 'ha-card{padding:12px 16px 16px}'
+      + 'ha-card{padding:12px 16px 16px}.grau2{color:var(--secondary-text-color);font-size:13px}'
+      + '.frage{display:flex;flex-wrap:wrap;gap:8px 12px;align-items:center;padding:12px;border-radius:12px;border:1px solid var(--warning-color,#ffa600);font-size:14px;margin:4px 0 16px;box-sizing:border-box}.frage>span{flex:1 1 calc(100% - 40px);min-width:0}.frage>ha-icon{color:var(--warning-color,#ffa600)}'
       + '.kopf{display:flex;align-items:center;gap:8px;font-size:1.1em;font-weight:500;margin:8px 0 4px}'
       + '.kopf ha-icon{color:var(--primary-color)}'
       + '.leer{color:var(--secondary-text-color);padding:4px 0 8px}'
@@ -600,7 +629,7 @@ class GesundheitFaelligCard extends HTMLElement {
       + '.dosis{color:var(--secondary-text-color)}'
       + '.info{color:var(--secondary-text-color);font-size:.9em;margin-top:2px}'
       + '.knoepfe{display:flex;flex-wrap:wrap;gap:8px;margin-top:8px;align-items:center}'
-      + '.frage{width:100%;font-size:.95em}'
+      + 'span.frage{display:block;width:100%;padding:0;margin:0;border:0;font-size:.95em}'
       + 'details{border-top:1px solid var(--divider-color);margin-top:8px}summary{cursor:pointer;padding:12px 0;color:var(--secondary-text-color)}'
       + '.alle{margin:4px 0 10px}'
       + 'button{display:inline-flex;align-items:center;gap:6px;border:none;border-radius:18px;padding:8px 14px;font:inherit;font-size:.95em;cursor:pointer;'
@@ -1831,6 +1860,8 @@ gpDefinieren('gesundheit-blutwerte-card', GesundheitBlutwerteCard);
 
 window.customCards = window.customCards || [];
 window.customCards.push({ type: 'gesundheit-faellig-card', name: 'Gesundheit: Jetzt fällig', description: 'Fällige Medikamente einnehmen, verschieben, pausieren; Verpasstes nachtragen' });
+window.customCards.push({ type: 'gesundheit-medikamente-card', name: 'Gesundheit: Medikamente', description: 'Eine Zeile je Medikament mit nächster Einnahme, Dosis ändern und Absetzen' });
+window.customCards.push({ type: 'gesundheit-plan-card', name: 'Gesundheit: Medikationsplan', description: 'Plan zum Ansehen, Drucken und als PDF' });
 window.customCards.push({ type: 'gesundheit-koerper-card', name: 'Gesundheit: Körperkarte', description: 'Gesundheits-Dashboard mit Körperkarte, Medikation und Vitalwerten; Regionen mit einstellbaren Aktionen' });
 window.customCards.push({ type: 'gesundheit-statistik-card', name: 'Gesundheit: Statistik', description: 'Langzeitstatistik mit aktuellem Wert, Veränderung, Spanne, farbigen Zonen und Tabelle' });
 window.customCards.push({ type: 'gesundheit-statistik-seite', name: 'Gesundheit: Statistik-Seite', description: 'Alle Verläufe mit gemeinsamem Zeitraum und Bereichsfilter' });

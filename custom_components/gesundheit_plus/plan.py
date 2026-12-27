@@ -95,13 +95,16 @@ def _tag(iso: str | date) -> str:
     return (date.fromisoformat(iso) if isinstance(iso, str) else iso).strftime("%d.%m.%y")
 
 
-def _geplant(phasen: list[dict]) -> list[str]:
-    """Noch nicht geltende Änderungen als Hinweis; ein geplantes Absetzen steht als 'bis'."""
+def _geplant(phasen: list[dict], heute: str) -> list[str]:
+    """Noch nicht geltende Änderungen als Hinweis; geplantes Absetzen steht bis zum Stichtag als 'bis'."""
     out = []
     for p in phasen:
         if not offen(p):
             continue
-        if p["art"] == "abgesetzt":
+        if p["ab"] <= heute and p.get("fragen"):
+            was = {"abgesetzt": "Absetzen", "pause": "Pause"}.get(p["art"], "Neue Dosis")
+            out.append(f"{was} ab {_tag(p['ab'])} noch nicht bestätigt")
+        elif p["art"] == "abgesetzt":
             out.append(f"bis {_tag(date.fromisoformat(p['ab']) - timedelta(days=1))}")
         elif p["art"] == "pause":
             out.append(f"Pause ab {_tag(p['ab'])}")
@@ -123,7 +126,7 @@ def erstellen(hass: HomeAssistant, entry: ConfigEntry) -> dict:
         a = {f: person.get("medis", {}).get(key, {}).get(f, "") for f in FELDER}
         z = {"name": key, "wirkstoff": a["wirkstoff"] or name, "angaben": a, "handelsname": a["handelsname"],
              "staerke": a["staerke"], "form": a["form"], "einheit": a["einheit"], "spalten": None, "text": None,
-             "hinweise": [h for h in [a["hinweis"], *_geplant(v.medis.get(key, []))] if h], "grund": a["grund"],
+             "hinweise": [h for h in [a["hinweis"], *_geplant(v.medis.get(key, []), heute)] if h], "grund": a["grund"],
              "bedarf": bedarf}
         zeilen.append(z)
         return z
@@ -171,7 +174,7 @@ def erstellen(hass: HomeAssistant, entry: ConfigEntry) -> dict:
         z = zeile(key, med.name, True)
         n, e = anzahl(med.dosage, z["staerke"])
         z["einheit"] = z["einheit"] or e
-        z["text"] = f"{n} {e}".strip() + (f", höchstens {med.max_per_day}× am Tag" if med.max_per_day else "")
+        z["text"] = f"je {n} {e}".strip() + (f", höchstens {med.max_per_day}× am Tag" if med.max_per_day else "")
         z["hinweise"].insert(0, "bei Bedarf" + (
             f", höchstens {med.max_days_per_month} Tage im Monat" if med.max_days_per_month else ""))
     return {"person_id": entry.entry_id, "person": m.person, "geburtsdatum": person.get("geburtsdatum", ""),

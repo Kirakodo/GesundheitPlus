@@ -12,7 +12,7 @@ import pytest
 from pytest_homeassistant_custom_component.common import MockUser, async_fire_time_changed
 
 from custom_components.gesundheit_plus.const import DOMAIN
-from custom_components.gesundheit_plus.plan import anzahl, dosis_text
+from custom_components.gesundheit_plus.plan import _geplant, anzahl, dosis_text
 from custom_components.gesundheit_plus.verlauf import SPEICHER
 
 from .conftest import MED_ID, local, make_entry, setup
@@ -218,6 +218,12 @@ def test_stueckzahl(dosis, staerke, erwartet) -> None:
 
 def test_dosis_text() -> None:
     assert [dosis_text(x) for x in ("20.000 IE", "0,5 mg", "1000mg")] == ["20.000 IE", "0,5 mg", "1.000 mg"]
+
+
+def test_plan_offene_frage() -> None:
+    p = {"art": "abgesetzt", "ab": "2027-01-01", "fragen": True}
+    assert _geplant([p], "2026-12-31") == ["bis 31.12.26"]
+    assert _geplant([p], "2027-01-01") == ["Absetzen ab 01.01.27 noch nicht bestätigt"]
 
 
 async def test_plan_und_pdf(hass, berlin, phone_calls, entry) -> None:

@@ -40,7 +40,7 @@ button:disabled{opacity:.5;cursor:default}
 .schub{margin-left:auto}
 .fehler{color:var(--error-color,#e53935);font-size:14px}
 .frage{display:flex;flex-wrap:wrap;gap:8px 12px;align-items:center;padding:12px;border-radius:12px;border:1px solid var(--warning-color,#ffa600);font-size:14px;margin-top:10px}
-.frage>span{flex:1 1 220px;min-width:0}.frage ha-icon{color:var(--warning-color,#ffa600)}.frage b{font-weight:500}
+.frage>span{flex:1 1 calc(100% - 40px);min-width:0}.frage ha-icon{color:var(--warning-color,#ffa600)}.frage b{font-weight:500}
 .zurueck{display:flex;flex-wrap:wrap;gap:4px 12px;align-items:center;font-size:13px;color:var(--secondary-text-color);margin-top:10px}
 .schalter{appearance:none;-webkit-appearance:none;flex:none;width:44px;height:26px;min-height:0;padding:0;border-radius:99px;border:1px solid var(--divider-color);background:var(--secondary-background-color);position:relative;cursor:pointer;margin:0;transition:background .15s}
 .schalter::after{content:"";position:absolute;top:3px;left:3px;width:18px;height:18px;border-radius:50%;background:var(--secondary-text-color);transition:transform .15s}
@@ -231,7 +231,7 @@ class GesundheitDosisDialog extends HTMLElement {
     const tag = f.ab === heute ? 'heute' : f.ab === gvPlusTage(heute, 1) ? 'morgen' : gvDatum(f.ab), spaeter = fest.find((p) => p.ab > f.ab && p.ab <= heute);
     const gaben = this._gaben(), dosis = gaben.map((g) => (g.zeit === 'Bedarf' ? '' : g.zeit + ' Uhr ') + gvDosisText(g.dosis)).join(', ');
     if (f.art === 'dosis') out.push(gaben.length ? 'Ab ' + tag + ': ' + dosis + (this._tageText() ? ' (' + this._tageText() + ')' : '') : 'Noch keine Dosis eingetragen.');
-    else if (f.art === 'abgesetzt') out.push('Letzter Tag mit Einnahme: ' + (f.ab === heute ? 'gestern oder heute vor dem Absetzen' : gvDatum(gvPlusTage(f.ab, -1))));
+    else if (f.art === 'abgesetzt') out.push(f.ab === heute ? 'Ab jetzt keine Einnahme mehr.' : 'Letzter Tag mit Einnahme: ' + gvDatum(gvPlusTage(f.ab, -1)));
     else out.push('Pause ab ' + tag);
     if (spaeter) out.push('Nur ein Eintrag im Verlauf: Seit ' + gvDatum(spaeter.ab) + ' gilt schon etwas Neueres, die Erinnerung bleibt.');
     else if (f.ab > heute) {
@@ -390,7 +390,7 @@ class GesundheitDosisVerlauf extends HTMLElement {
     return { a, b, heute: heute.getTime() };
   }
   _balken(m, x) {
-    const P = m.phasen, breit = x.b - x.a, tag = (p) => { const s = gvSumme(p.gaben); return s ? s.n : 1; };
+    const P = m.phasen.filter((p) => !((p.fragen || p.umstellen) && p.ab <= this._daten.heute)), breit = x.b - x.a, tag = (p) => { const s = gvSumme(p.gaben); return s ? s.n : 1; };
     const hoch = Math.max(...P.filter((p) => p.art === 'dosis').map(tag), 0.0001);
     let h = '';
     P.forEach((p, i) => {
