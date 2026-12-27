@@ -36,7 +36,7 @@ h2{font-size:18px;font-weight:500;margin:0}h3{font-size:16px;font-weight:500;mar
 .zeile{display:grid;grid-template-columns:minmax(0,1.3fr) minmax(0,1fr) minmax(0,1.2fr) auto auto;gap:2px 16px;align-items:center;padding:8px 0;min-height:44px}
 .zeile.b{grid-template-columns:minmax(0,1.3fr) minmax(0,1fr) minmax(0,1.2fr) auto}
 .eintrag+.eintrag{border-top:1px solid var(--divider-color)}
-.name{font-weight:500;overflow-wrap:anywhere}.werte{font-size:14px}
+.name{font-weight:500;overflow-wrap:anywhere}.stoff{color:var(--secondary-text-color);font-size:13px;font-weight:400}.werte{font-size:14px}
 .schalter{appearance:none;-webkit-appearance:none;flex:none;width:44px;height:26px;border-radius:99px;border:1px solid var(--divider-color);background:var(--secondary-background-color);position:relative;cursor:pointer;margin:0;transition:background .15s}
 .schalter::after{content:"";position:absolute;top:3px;left:3px;width:18px;height:18px;border-radius:50%;background:var(--secondary-text-color);transition:transform .15s}
 .schalter:checked{background:var(--primary-color);border-color:var(--primary-color)}.schalter:checked::after{transform:translateX(18px);background:#fff}
@@ -150,8 +150,9 @@ class GesundheitEinstellungen extends HTMLElement {
 
   _formular() {
     const f = this._form, m = f.id && this._p.medikamente.concat(this._p.bedarf).find((x) => x.id === f.id), sperre = this._laeuft ? ' disabled' : '';
+    const feld = (x) => '<label class="feld">' + x[1] + '<input type="text" data-p="' + x[0] + '" maxlength="200" value="' + geEsc(f.plan[x[0]] || '') + '" placeholder="' + x[2] + '"></label>';
     let h = '<form><div class="felder"><label class="feld">Name<input type="text" data-f="name" maxlength="60" value="' + geEsc(f.name) + '"></label>'
-      + (m ? '' : '<label class="feld">Dosis' + (f.bedarf ? '' : ' je Einnahme') + '<input type="text" data-f="dosierung" maxlength="60" value="' + geEsc(f.dosierung) + '" placeholder="z. B. 50 mg"></label>') + '</div>'
+      + (m ? '' : '<label class="feld">Dosis' + (f.bedarf ? '' : ' je Einnahme') + '<input type="text" data-f="dosierung" maxlength="60" value="' + geEsc(f.dosierung) + '" placeholder="z. B. 50 mg"></label>') + GE_PLAN.slice(0, 2).map(feld).join('') + '</div>'
       + (m ? this._dosisBlock(m, f.bedarf) : '');
     if (f.bedarf) {
       h += '<div class="felder"><label class="feld">Höchstens Tage im Monat (0 = keine Grenze)<input type="number" min="0" max="31" data-f="max_tage" value="' + geEsc(f.max_tage) + '"></label>'
@@ -163,8 +164,8 @@ class GesundheitEinstellungen extends HTMLElement {
       h += '<details' + (f.mehr ? ' open' : '') + '><summary>Zeitfenster</summary><div class="felder"><label class="feld">Früher bestätigen (Minuten vorher)<input type="number" min="0" max="720" data-f="frueher" value="' + geEsc(f.frueher) + '"></label>'
         + '<label class="feld">Gilt als verpasst nach (Minuten)<input type="number" min="5" max="1440" data-f="verpasst_nach" value="' + geEsc(f.verpasst_nach) + '"></label></div></details>';
     }
-    h += '<details data-d="plan"' + (f.planAuf ? ' open' : '') + '><summary>Angaben für den Medikationsplan</summary><div class="felder">'
-      + GE_PLAN.map((x) => '<label class="feld">' + x[1] + '<input type="text" data-p="' + x[0] + '" maxlength="200" value="' + geEsc(f.plan[x[0]] || '') + '" placeholder="' + x[2] + '"></label>').join('') + '</div></details>';
+    h += '<details data-d="plan"' + (f.planAuf ? ' open' : '') + '><summary>Weitere Angaben für den Medikationsplan</summary><div class="felder">'
+      + GE_PLAN.slice(2).map(feld).join('') + '</div></details>';
     if (f.fehler) h += '<div class="fehler" role="alert">' + geEsc(f.fehler) + '</div>';
     h += '<div class="knoepfe"><button type="submit" class="voll"' + sperre + '>' + (this._laeuft ? 'Speichert …' : f.id ? 'Speichern' : 'Hinzufügen') + '</button><button type="button" data-a="abbrechen"' + sperre + '>Abbrechen</button>';
     if (m) {
@@ -197,7 +198,7 @@ class GesundheitEinstellungen extends HTMLElement {
     const zeile = (m) => {
       const p = this._phase(m.name);
       const wann = m.aktiv ? m.zeiten.join(', ') + ' · ' + geTage(m.wochentage) : alt(m) ? (p && p.art === 'abgesetzt' ? 'abgesetzt seit ' + geDatum(p.ab) : 'frühere Dosis') : 'Erinnerungen aus' + (p && p.art === 'pause' ? ' seit ' + geDatum(p.ab) : '');
-      return '<div class="eintrag"><div class="zeile"><span class="name">' + geEsc(m.name) + '</span><span class="werte dosis">' + geEsc(geDosis(m.dosierung)) + '</span><span class="grau wann">' + geEsc(wann) + '</span>'
+      return '<div class="eintrag"><div class="zeile"><span class="name">' + geEsc(m.name) + window.gesundheitPlus.stoff(m) + '</span><span class="werte dosis">' + geEsc(geDosis(m.dosierung)) + '</span><span class="grau wann">' + geEsc(wann) + '</span>'
         + this._schalter('data-s="aktiv" data-id="' + m.id + '"', m.aktiv, 'Erinnerungen für ' + m.name + ' ' + m.dosierung) + this._stift(m) + '</div>' + zusatz(m) + this._offen(m.id) + '</div>';
     };
     const jetzt = L.filter((m) => !alt(m)), frueher = L.filter(alt);
@@ -212,7 +213,7 @@ class GesundheitEinstellungen extends HTMLElement {
       + (L.length ? '<div class="karte">' + L.map((m) => {
         const v = this._verlauf[this._schluessel(m, true)], p = v && v.phasen[0], g = v && window.gesundheitPlus.gilt(v);
         const zahl = m.tage_monat || m.max_tage ? 'diesen Monat an ' + m.tage_monat + (m.max_tage ? ' von höchstens ' + m.max_tage : '') + (m.tage_monat === 1 && !m.max_tage ? ' Tag' : ' Tagen') : 'diesen Monat nicht genommen';
-        return '<div class="eintrag"><div class="zeile b"><span class="name">' + geEsc(m.name) + '</span><span class="werte dosis">' + geEsc(geDosis(m.dosierung)) + (m.max_tag ? '<span class="grau"> · höchstens ' + m.max_tag + '× am Tag</span>' : '') + '</span><span class="grau wann">' + (g && g.art === 'abgesetzt' ? 'abgesetzt seit ' + geDatum(g.ab) : zahl + (p ? ' · seit ' + geDatum(p.ab) : '')) + '</span>' + this._stift(m) + '</div>' + (v && (v.zurueck || (v.fragen || []).length) ? '<div class="zusatz">' + window.gesundheitPlus.fragen(v, this._laeuft) + window.gesundheitPlus.zurueck(v) + '</div>' : '') + this._offen(m.id) + '</div>';
+        return '<div class="eintrag"><div class="zeile b"><span class="name">' + geEsc(m.name) + window.gesundheitPlus.stoff(m) + '</span><span class="werte dosis">' + geEsc(geDosis(m.dosierung)) + (m.max_tag ? '<span class="grau"> · höchstens ' + m.max_tag + '× am Tag</span>' : '') + '</span><span class="grau wann">' + (g && g.art === 'abgesetzt' ? 'abgesetzt seit ' + geDatum(g.ab) : zahl + (p ? ' · seit ' + geDatum(p.ab) : '')) + '</span>' + this._stift(m) + '</div>' + (v && (v.zurueck || (v.fragen || []).length) ? '<div class="zusatz">' + window.gesundheitPlus.fragen(v, this._laeuft) + window.gesundheitPlus.zurueck(v) + '</div>' : '') + this._offen(m.id) + '</div>';
       }).join('') + '</div>' : '<p class="grau">Noch kein Bedarfsmedikament eingetragen.</p>')
       + '<p class="grau">Richtwert (ICHD-3): Triptane und Kombinationspräparate an 10 oder mehr, einfache Schmerzmittel an 15 oder mehr Tagen im Monat über mehr als 3 Monate gelten als Risiko für Kopfschmerz durch Medikamentenübergebrauch. Keine Diagnose.</p>';
   }

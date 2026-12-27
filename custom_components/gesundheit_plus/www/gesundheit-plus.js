@@ -533,6 +533,7 @@ class GesundheitFaelligCard extends HTMLElement {
     const offen = this._offen || {};
     // Kompakt: Pausiertes, Abgesetztes und der Dosisverlauf stehen in der Medikamentenliste direkt darunter
     const kompakt = !!this._config.kompakt, G = window.gesundheitPlus;
+    const stoff = (name) => (G && G.stoff && this._medis ? G.stoff(this._medis[name]) : '');
     let h = '';
     if (G && this._medis) h += Object.keys(this._medis).filter(function (n) { return meds.some(function (m) { return m.name === G.name(n); }); }).map((n) => G.fragen(this._medis[n])).join('');
 
@@ -553,7 +554,7 @@ class GesundheitFaelligCard extends HTMLElement {
       faellig.forEach(function (m) {
         let info = m.geplant ? 'fällig seit ' + gpZeit(m.geplant) : 'fällig';
         if (m.status === 'snoozed' && m.snooze) info = 'verschoben bis ' + gpZeit(m.snooze);
-        h += '<div class="med"><div class="titel"><b>' + gpEsc(m.name) + '</b> <span class="dosis">' + gpEsc(m.dosis) + '</span>'
+        h += '<div class="med"><div class="titel"><b>' + gpEsc(m.name) + '</b> <span class="dosis">' + gpEsc(m.dosis) + '</span>' + stoff(m.name)
           + '<div class="info">' + gpEsc(info) + '</div></div>';
         if (offen[m.id] === 'verschieben') {
           h += '<div class="knoepfe"><span class="frage">Verschieben um</span>';
@@ -592,7 +593,7 @@ class GesundheitFaelligCard extends HTMLElement {
       const karte = this;
       verpasst.forEach(function (d) {
         const med = karte._medZuDosis(d);
-        h += '<div class="med"><div class="titel"><b>' + gpEsc(d.medication_name) + '</b> <span class="dosis">' + gpEsc(med ? med.dosis : '') + '</span>'
+        h += '<div class="med"><div class="titel"><b>' + gpEsc(d.medication_name) + '</b> <span class="dosis">' + gpEsc(med ? med.dosis : '') + '</span>' + stoff(d.medication_name)
           + '<div class="info">geplant ' + gpEsc(gpZeit(d.scheduled)) + ' · verpasst</div></div>'
           + '<div class="knoepfe"><button class="gruen" data-a="nachtraeglich" data-id="' + gpEsc(d.id) + '">'
           + '<ha-icon icon="mdi:check"></ha-icon>Doch eingenommen</button></div></div>';
@@ -602,7 +603,7 @@ class GesundheitFaelligCard extends HTMLElement {
     if (pausiert.length && !kompakt) {
       h += '<div class="kopf"><ha-icon icon="mdi:pause-circle-outline"></ha-icon><span>Pausiert</span></div>';
       pausiert.forEach(function (m) {
-        h += '<div class="med"><div class="titel"><b>' + gpEsc(m.name) + '</b> <span class="dosis">' + gpEsc(m.dosis) + '</span>'
+        h += '<div class="med"><div class="titel"><b>' + gpEsc(m.name) + '</b> <span class="dosis">' + gpEsc(m.dosis) + '</span>' + stoff(m.name)
           + '<div class="info">keine Erinnerungen</div></div>'
           + '<div class="knoepfe"><button data-a="fortsetzen" data-id="' + m.id + '"><ha-icon icon="mdi:play"></ha-icon>Fortsetzen</button>'
           + (G ? '<button data-gv="abgesetzt" data-n="' + gpEsc(m.name) + '"><ha-icon icon="mdi:close-octagon-outline"></ha-icon>Absetzen</button>' : '') + '</div></div>';
@@ -612,7 +613,7 @@ class GesundheitFaelligCard extends HTMLElement {
       h += '<details' + (this._altAuf ? ' open' : '') + '><summary>Abgesetzt oder frühere Dosis (' + frueher.length + ')</summary>';
       frueher.forEach(function (m) {
         const p = phasen[m.name], ab = p && p.art === 'abgesetzt';
-        h += '<div class="med"><div class="titel"><b>' + gpEsc(m.name) + '</b> <span class="dosis">' + gpEsc(m.dosis) + '</span><div class="info">'
+        h += '<div class="med"><div class="titel"><b>' + gpEsc(m.name) + '</b> <span class="dosis">' + gpEsc(m.dosis) + '</span>' + stoff(m.name) + '<div class="info">'
           + (ab ? 'abgesetzt seit ' + gpTag(p.ab) : 'ersetzt durch ' + gpEsc(meds.filter(function (x) { return x.name === m.name && !x.pausiert; }).map(function (x) { return x.dosis; }).join(', '))) + '</div></div></div>';
       });
       h += '</details>';
@@ -627,7 +628,7 @@ class GesundheitFaelligCard extends HTMLElement {
       + '.leer{color:var(--secondary-text-color);padding:4px 0 8px}'
       + '.med{border-top:1px solid var(--divider-color);padding:10px 0}'
       + '.dosis{color:var(--secondary-text-color)}'
-      + '.info{color:var(--secondary-text-color);font-size:.9em;margin-top:2px}'
+      + '.stoff{color:var(--secondary-text-color);font-size:.9em}.info{color:var(--secondary-text-color);font-size:.9em;margin-top:2px}'
       + '.knoepfe{display:flex;flex-wrap:wrap;gap:8px;margin-top:8px;align-items:center}'
       + 'span.frage{display:block;width:100%;padding:0;margin:0;border:0;font-size:.95em}'
       + 'details{border-top:1px solid var(--divider-color);margin-top:8px}summary{cursor:pointer;padding:12px 0;color:var(--secondary-text-color)}'

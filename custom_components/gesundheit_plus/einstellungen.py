@@ -20,6 +20,7 @@ from . import const as c
 from .metrics import METRICS, metric_title
 from .notifier import UNSUPPORTED_NOTIFY_SERVICES, expand_service
 from .personen import geladene_personen
+from .stoff import stoff
 from .validation import (
     MAX_DAYS_PER_MONTH,
     MAX_PER_DAY,
@@ -99,7 +100,8 @@ def _lesen(hass: HomeAssistant, entry: ConfigEntry) -> dict:
     m = entry.runtime_data
     reg, jetzt = er.async_get(hass), dt_util.utcnow()
     medis = [{
-        "id": x.id, "name": x.name, "dosierung": x.dosage, "zeiten": [t.strftime("%H:%M") for t in x.times],
+        "id": x.id, "name": x.name, **stoff(hass, entry.entry_id, x.name), "dosierung": x.dosage,
+        "zeiten": [t.strftime("%H:%M") for t in x.times],
         "wochentage": sorted(set(x.weekdays)), "frueher": int(x.early.total_seconds() // 60),
         "verpasst_nach": int(x.late.total_seconds() // 60),
         "aktiv": not m.is_paused(x.id), "status": reg.async_get_entity_id("sensor", c.DOMAIN, f"{x.id}_status"),
@@ -110,7 +112,8 @@ def _lesen(hass: HomeAssistant, entry: ConfigEntry) -> dict:
     } for x in m.medications.values()]
     b = m.on_demand
     bedarf = [{
-        "id": x.id, "name": x.name, "dosierung": x.dosage, "max_tage": x.max_days_per_month or 0,
+        "id": x.id, "name": x.name, **stoff(hass, entry.entry_id, x.name, True), "dosierung": x.dosage,
+        "max_tage": x.max_days_per_month or 0,
         "max_tag": x.max_per_day or 0, "tage_monat": b.days_month(x.id, jetzt), "monat": b.count_month(x.id, jetzt),
         "letzte": letzte.isoformat() if (letzte := b.last_intake(x.id)) else None,
     } for x in b.medications.values()]

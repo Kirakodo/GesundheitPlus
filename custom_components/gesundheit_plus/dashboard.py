@@ -28,6 +28,7 @@ from .const import CONF_DASHBOARD, DEFAULT_DASHBOARD, DOMAIN
 from .metrics import BLOOD_PRESSURE, BLOOD_VALUES, METRICS, WAIST, WEIGHT, field_title, metric_title
 from .personen import messgeraete, personen, waagen
 from .scheduler import ReminderManager
+from .stoff import stoff
 from .waage import OPT_PERSON
 
 SIGNAL_DASHBOARD = f"{DOMAIN}_dashboard"
@@ -522,8 +523,9 @@ def _view_badge(entity_id: str | None, name: str) -> dict[str, Any] | None:
     return {"type": "entity", "entity": entity_id, "show_name": True, "name": name}
 
 
-def _med_title(name: str, dosage: str) -> str:
-    return f"{name} {dosage}".strip()
+def _med_title(manager: ReminderManager, name: str, dosage: str, on_demand: bool = False) -> str:
+    zusatz = stoff(manager.hass, manager.entry_id, name, on_demand)["zusatz"]
+    return f"{name} {dosage}".strip() + (f" · {zusatz}" if zusatz else "")
 
 
 # ------------------------------------------------------------ medication cards
@@ -555,7 +557,7 @@ def _medication_cards(
         adherence_30 = ids.get("sensor", f"{uid}_adherence_30d")
         streak = ids.get("sensor", f"{uid}_streak")
         reminders = ids.get("switch", f"{uid}_reminders")
-        title = _med_title(med.name, med.dosage)
+        title = _med_title(manager, med.name, med.dosage)
 
         # Take now: per due medication a heading and two large buttons
         if due and taken:
@@ -708,7 +710,7 @@ def _on_demand_cards(
 
         cards.append(
             _heading(
-                _med_title(med.name, med.dosage),
+                _med_title(manager, med.name, med.dosage, True),
                 "mdi:pill-multiple",
                 sub=True,
                 badges=[_chip(last)] if gauge and last else None,

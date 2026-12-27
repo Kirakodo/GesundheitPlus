@@ -12,6 +12,7 @@ from homeassistant.util import dt as dt_util
 from . import GesundheitPlusConfigEntry
 from .entity import PersonEntity
 from .models import DoseRecord, DoseStatus
+from .stoff import stoff
 
 PARALLEL_UPDATES = 0
 
@@ -110,6 +111,8 @@ class DoseCalendar(PersonEntity, CalendarEntity):
         lines: list[str] = []
 
         med = self.manager.medications.get(record.medication_id)
+        if brand := stoff(self.hass, self.manager.entry_id, record.medication_name)["zusatz"]:
+            lines.append(brand)
         if med and med.dosage:
             lines.append(texts["dosage"].format(value=med.dosage))
         lines.append(texts["scheduled"].format(value=start.strftime("%H:%M")))

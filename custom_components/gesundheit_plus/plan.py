@@ -22,6 +22,7 @@ from homeassistant.util import dt as dt_util
 import voluptuous as vol
 
 from .const import CONF_USER_ID, DOMAIN
+from .dashboard import async_update_dashboard
 from .einstellungen import _person, _personen
 from .pdf import HOCH, Pdf, breite, umbrechen
 from .personen import geladene_personen
@@ -334,6 +335,7 @@ def async_setup_plan(hass: HomeAssistant) -> None:
             for f in [f for f, w in med.items() if not w]:
                 del med[f]
         await v.speichern()
+        async_update_dashboard(hass)
         return erstellen(hass, entry)
 
     hass.services.async_register(DOMAIN, "medikationsplan", lesen, vol.Schema({

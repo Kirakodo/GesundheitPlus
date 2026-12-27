@@ -8,6 +8,7 @@
 - Jede Tageszeit kann eine eigene Dosis haben
 - Medikamente stehen kompakt in einer Karte, eine Zeile je Medikament. Antippen öffnet alles Weitere.
 - Neu: Medikationsplan zum Drucken und als PDF. Er füllt sich aus deinen Erinnerungen, Handelsname, Stärke, Form, Hinweis und Grund kannst du ergänzen.
+- Wirkstoff und Handelsname lassen sich je Medikament eintragen und stehen überall dabei: Liste, Fälliges, Erinnerungen aufs Handy, Formular, Verlauf, Einstellungen und Kalender. Die Ereignisse der Integration enthalten sie als `active_ingredient` und `brand_name`.
 - Einnahmen und ausgelassene Dosen lassen sich 30 Minuten lang zurücknehmen
 - Neue Uhrzeiten erzeugen für den laufenden Tag keine falschen verpassten Dosen mehr
 
@@ -19,6 +20,7 @@
 - Every time of day can have its own dose
 - Medications are shown in one compact card, one row each. Tap a row for more.
 - New: medication plan for printing and as PDF. It fills itself from your reminders, brand name, strength, form, note and reason can be added.
+- Active ingredient and brand name can be entered per medication and are shown everywhere: list, due doses, phone reminders, form, history, settings and calendar. The events of the integration contain them as `active_ingredient` and `brand_name`.
 - Intakes and skipped doses can be undone for 30 minutes
 - New times no longer create false missed doses for the current day
 

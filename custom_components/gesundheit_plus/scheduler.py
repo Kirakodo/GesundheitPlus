@@ -29,6 +29,8 @@ from .const import (
     ACTION_TAKEN,
     ACTION_TAKEN_LATE,
     ALL_WEEKDAYS,
+    ATTR_ACTIVE_INGREDIENT,
+    ATTR_BRAND_NAME,
     ATTR_DOSE_ID,
     ATTR_MEDICATION,
     ATTR_MEDICATION_ID,
@@ -85,6 +87,7 @@ from .models import DoseRecord, DoseStatus, Medication, dose_id_for
 from .notifier import Notifier, parse_action
 from .on_demand import OnDemandTracker
 from .schmerz import Tagebuch
+from .stoff import stoff
 from .validation import mit_beginn, validate_medication
 
 _LOGGER = logging.getLogger(__name__)
@@ -138,7 +141,7 @@ class ReminderManager:
         }
         self.history = DoseHistory(hass, entry.entry_id)
         self.app = AppSchalter(hass, entry)
-        self.notifier = Notifier(hass, self.person, self.app)
+        self.notifier = Notifier(hass, self.person, self.app, entry.entry_id)
         # Weight, waist, BMI, ... (config subentries of type "measurement")
         self.body = BodyTracker(hass, entry)
         # Medications taken as needed (config subentries of type "on_demand")
@@ -813,6 +816,7 @@ class ReminderManager:
         status_entity = er.async_get(self.hass).async_get_entity_id(
             "sensor", DOMAIN, f"{record.medication_id}_status"
         )
+        names = stoff(self.hass, self.entry_id, record.medication_name)
         self.hass.bus.async_fire(
             event_type,
             {
@@ -821,6 +825,8 @@ class ReminderManager:
                 ATTR_PERSON: self.person,
                 CONF_USER_ID: self.user_id,
                 ATTR_MEDICATION: record.medication_name,
+                ATTR_ACTIVE_INGREDIENT: names["wirkstoff"],
+                ATTR_BRAND_NAME: names["handelsname"],
                 ATTR_MEDICATION_ID: record.medication_id,
                 ATTR_DOSE_ID: record.id,
                 ATTR_SCHEDULED: record.scheduled.isoformat(),

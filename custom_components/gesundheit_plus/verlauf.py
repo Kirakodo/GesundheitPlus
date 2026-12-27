@@ -28,20 +28,18 @@ from homeassistant.helpers import config_validation as cv
 from homeassistant.helpers.event import async_track_time_interval
 from homeassistant.helpers.storage import Store
 from homeassistant.util import dt as dt_util
-from homeassistant.util.hass_dict import HassKey
 from homeassistant.util.ulid import ulid_now
 import voluptuous as vol
 
 from .const import ACTION_SEPARATOR, CONF_USER_ID, DOMAIN, MOBILE_APP_ACTION_EVENT
 from .personen import geladene_personen, personen
+from .stoff import BEDARF, VERLAUF, stoff
 from .umstellen import Umstellung, planen, zurueckstellen
 
 _LOGGER = logging.getLogger(__name__)
 
 SPEICHER = f"{DOMAIN}.dosisverlauf"
-VERLAUF: HassKey[Verlauf] = HassKey(SPEICHER)
 ARTEN = ("dosis", "pause", "abgesetzt")
-BEDARF = " (bei Bedarf)"
 WOCHE = ["Mo", "Di", "Mi", "Do", "Fr", "Sa", "So"]
 RUECKGAENGIG_TAGE = 7
 AKTION_JA, AKTION_NEIN = "PR_DOSIS_JA", "PR_DOSIS_NEIN"
@@ -409,10 +407,14 @@ async def async_setup_verlauf(hass: HomeAssistant) -> None:
                        or any(x["id"] in fremde for x in eigene)):
             raise Unauthorized(context=call.context)
 
-    def ansicht(name: str, jetzt: dict) -> dict:
+    def ansicht(name: str, jetzt: dict, fremde: set[str] | None = None) -> dict:
         heute = _heute()
         gilt = v.gilt(name, heute)
-        return {"name": name, "phasen": deepcopy(v.medis.get(name, [])), "jetzt": jetzt.get(name),
+        # Gleicher Name bei zwei Personen: die Angaben nur von einer, deren Medikamente der Aufrufer sehen darf
+        wer = next((i for i, a in v.angaben.items() if name in a.get("medis", {}) and (
+            not fremde or ((e := hass.config_entries.async_get_entry(i)) and not fremde & set(e.subentries)))), "")
+        namen = stoff(hass, wer, name.removesuffix(BEDARF), name.endswith(BEDARF))
+        return {"name": name, **namen, "phasen": deepcopy(v.medis.get(name, [])), "jetzt": jetzt.get(name),
                 "gilt": gilt and gilt["id"],
                 "fragen": [p["id"] for p in v.medis.get(name, []) if p.get("fragen") and p["ab"] <= heute],
                 "zurueck": v.zurueck_info(name)}
@@ -424,7 +426,7 @@ async def async_setup_verlauf(hass: HomeAssistant) -> None:
         if fremde := fremde_ids(await benutzer(call)):
             namen = [n for n in namen
                      if any(x["id"] not in fremde for x in (jetzt.get(n) or {}).get("eintraege", []))]
-        return {"heute": _heute(), "medis": [ansicht(n, jetzt) for n in namen]}
+        return {"heute": _heute(), "medis": [ansicht(n, jetzt, fremde) for n in namen]}
 
     async def eintragen(call: ServiceCall) -> ServiceResponse:
         d = call.data

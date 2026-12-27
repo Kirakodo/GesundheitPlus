@@ -9,7 +9,7 @@ import re
 from homeassistant.core import Context, HomeAssistant
 from homeassistant.exceptions import ServiceValidationError, Unauthorized
 import pytest
-from pytest_homeassistant_custom_component.common import MockUser, async_fire_time_changed
+from pytest_homeassistant_custom_component.common import MockUser, async_capture_events, async_fire_time_changed
 
 from custom_components.gesundheit_plus.const import DOMAIN
 from custom_components.gesundheit_plus.plan import _geplant, anzahl, dosis_text
@@ -259,3 +259,17 @@ async def test_zurueck_nur_solange_nichts_anderes_geschah(hass, berlin, phone_ca
     assert (await _stand(hass))["zurueck"]
     berlin.tick(timedelta(days=8))
     assert (await _stand(hass))["zurueck"] is None
+
+
+async def test_wirkstoff_und_handelsname(hass, berlin, phone_calls, entry) -> None:
+    await setup(hass, entry)
+    ereignisse = async_capture_events(hass, "gesundheit_plus_reminder_sent")
+    namen = {"wirkstoff": NAME.upper(), "handelsname": "Beispielmed 5 mg"}
+    await _dienst(hass, "plan_angaben", person=entry.entry_id, name=NAME, **namen)
+    (m,) = (await _dienst(hass, "einstellungen"))["personen"][0]["medikamente"]
+    (v,) = (await _dienst(hass, "dosis_verlauf"))["medis"]
+    # Der Wirkstoff gleicht dem Namen und wird deshalb nicht wiederholt
+    assert m["zusatz"] == v["zusatz"] == "Beispielmed 5 mg" and v["wirkstoff"] == NAME.upper()
+    await _uhr(hass, berlin, 8)
+    assert "Beispielmed 5 mg" in phone_calls[-1].data["message"] and phone_calls[-1].data["title"].endswith(NAME)
+    assert ereignisse[-1].data["brand_name"] == "Beispielmed 5 mg" and ereignisse[-1].data["medication"] == NAME

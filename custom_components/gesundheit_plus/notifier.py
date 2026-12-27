@@ -24,6 +24,7 @@ from .const import (
 )
 from .metrics import MetricType
 from .models import DoseRecord, Medication, OnDemandMedication
+from .stoff import stoff
 
 _LOGGER = logging.getLogger(__name__)
 
@@ -42,22 +43,24 @@ TEXTS: dict[str, dict[str, str]] = {
         "snooze": "Später ({minutes} Min.)",
         "escalation_title": "⚠️ {person}: {medication} nicht bestätigt",
         "escalation_message": (
-            "{person} hat {medication} (geplant {time}) nach {count} Erinnerungen "
+            "{person} hat {medication}{brand} (geplant {time}) nach {count} Erinnerungen "
             "noch nicht als eingenommen bestätigt."
         ),
         "missed_title": "❌ {medication} verpasst",
-        "missed_message": "{person} hat {medication} (geplant {time}) nicht eingenommen.",
+        "missed_message": "{person} hat {medication}{brand} (geplant {time}) nicht eingenommen.",
         "taken_late": "Doch genommen",
         "limit_title": "⚠️ {medication}: Grenze erreicht",
         "limit_month": (
-            "{person} hat {medication} in diesem Monat an {days} Tagen genommen "
+            "{person} hat {medication}{brand} in diesem Monat an {days} Tagen genommen "
             "(Grenze: {limit} Tage)."
         ),
-        "limit_day": "{person} hat {medication} heute {count}× genommen (Grenze: {limit}×).",
+        "limit_day": "{person} hat {medication}{brand} heute {count}× genommen (Grenze: {limit}×).",
         "question_abgesetzt": "Wird {medication} jetzt abgesetzt?",
         "question_pause": "Wird {medication} jetzt pausiert?",
         "question_dosis": "Gilt für {medication} jetzt die neue Dosis?",
-        "question_message": "Das war ab {date} geplant{plan}. Bis zu deiner Antwort bleibt die Erinnerung unverändert.",
+        "question_message": (
+            "{brand}Das war ab {date} geplant{plan}. Bis zu deiner Antwort bleibt die Erinnerung unverändert."
+        ),
         "yes_abgesetzt": "Ja, absetzen",
         "yes_pause": "Ja, pausieren",
         "yes_dosis": "Ja, umstellen",
@@ -71,20 +74,20 @@ TEXTS: dict[str, dict[str, str]] = {
         "snooze": "Later ({minutes} min)",
         "escalation_title": "⚠️ {person}: {medication} not confirmed",
         "escalation_message": (
-            "{person} has not confirmed {medication} (scheduled {time}) after {count} reminders."
+            "{person} has not confirmed {medication}{brand} (scheduled {time}) after {count} reminders."
         ),
         "missed_title": "❌ {medication} missed",
-        "missed_message": "{person} did not take {medication} (scheduled {time}).",
+        "missed_message": "{person} did not take {medication}{brand} (scheduled {time}).",
         "taken_late": "Taken after all",
         "limit_title": "⚠️ {medication}: limit reached",
         "limit_month": (
-            "{person} took {medication} on {days} days this month (limit: {limit} days)."
+            "{person} took {medication}{brand} on {days} days this month (limit: {limit} days)."
         ),
-        "limit_day": "{person} took {medication} {count}× today (limit: {limit}×).",
+        "limit_day": "{person} took {medication}{brand} {count}× today (limit: {limit}×).",
         "question_abgesetzt": "Stop {medication} now?",
         "question_pause": "Pause {medication} now?",
         "question_dosis": "Does the new dose of {medication} apply now?",
-        "question_message": "This was planned from {date}{plan}. Reminders stay as they are until you answer.",
+        "question_message": "{brand}This was planned from {date}{plan}. Reminders stay as they are until you answer.",
         "yes_abgesetzt": "Yes, stop",
         "yes_pause": "Yes, pause",
         "yes_dosis": "Yes, change it",
@@ -126,22 +129,30 @@ class Notifier:
     """Send reminders for one person."""
 
     def __init__(
-        self, hass: HomeAssistant, person: str, app: AppSchalter | None = None
+        self, hass: HomeAssistant, person: str, app: AppSchalter | None = None, entry_id: str = ""
     ) -> None:
         """Initialize the notifier; `app` can hold back messages to the person's phones."""
         self.hass = hass
         self.person = person
         self.app = app
+        self.entry_id = entry_id
+
+    def _brand(self, name: str, on_demand: bool = False) -> str:
+        """Active ingredient and brand name next to the name of the medication."""
+        return stoff(self.hass, self.entry_id, name, on_demand)["zusatz"]
 
     def _texts(self) -> dict[str, str]:
         language = (self.hass.config.language or "en").split("-")[0]
         return TEXTS.get(language, TEXTS["en"])
 
     def _format(self, key: str, record: DoseRecord, med: Medication, **extra: Any) -> str:
+        brand = self._brand(med.name)
+        details = ", ".join(x for x in (brand, med.dosage) if x)
         return self._texts()[key].format(
             person=self.person,
             medication=med.name,
-            dosage=f" ({med.dosage})" if med.dosage else "",
+            brand=f" ({brand})" if brand else "",
+            dosage=f" ({details})" if details else "",
             time=dt_util.as_local(record.scheduled).strftime("%H:%M"),
             **extra,
         )
@@ -199,8 +210,14 @@ class Notifier:
         """Warn that an on-demand medication reached its monthly or daily limit."""
         texts = self._texts()
         title = texts["limit_title"].format(medication=med.name)
+        brand = self._brand(med.name, True)
         message = texts["limit_month" if monthly else "limit_day"].format(
-            person=self.person, medication=med.name, days=count, count=count, limit=limit
+            person=self.person,
+            medication=med.name,
+            brand=f" ({brand})" if brand else "",
+            days=count,
+            count=count,
+            limit=limit,
         )
         tag = f"{DOMAIN}_{med.id}_limit"
         await self._async_notify(
@@ -222,6 +239,7 @@ class Notifier:
             services,
             texts[f"question_{art}"].format(medication=name),
             texts["question_message"].format(
+                brand=f"{brand}. " if (brand := self._brand(name)) else "",
                 date=day.strftime("%d.%m." if texts is TEXTS["de"] else "%b %d"), plan=f" ({plan})" if plan else ""
             ),
             {

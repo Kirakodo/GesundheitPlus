@@ -79,6 +79,8 @@ ALL_EVENTS: Final = (
 # Event / service attributes
 ATTR_PERSON: Final = "person"
 ATTR_MEDICATION: Final = "medication"
+ATTR_ACTIVE_INGREDIENT: Final = "active_ingredient"
+ATTR_BRAND_NAME: Final = "brand_name"
 ATTR_MEDICATION_ID: Final = "medication_id"
 ATTR_DOSE_ID: Final = "dose_id"
 ATTR_SCHEDULED: Final = "scheduled"

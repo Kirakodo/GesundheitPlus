@@ -14,6 +14,8 @@ from homeassistant.helpers import entity_registry as er
 from homeassistant.util import dt as dt_util
 
 from .const import (
+    ATTR_ACTIVE_INGREDIENT,
+    ATTR_BRAND_NAME,
     ATTR_INTAKE_ID,
     ATTR_MEDICATION,
     ATTR_MEDICATION_ID,
@@ -30,6 +32,7 @@ from .const import (
 )
 from .intakes import Intake, IntakeStore, day_window, intake_days, month_window
 from .models import OnDemandMedication
+from .stoff import stoff
 from .validation import validate_on_demand
 
 if TYPE_CHECKING:
@@ -126,12 +129,15 @@ class OnDemandTracker:
         sensor = er.async_get(self.hass).async_get_entity_id(
             "sensor", DOMAIN, f"{med.id}_intakes_month"
         )
+        names = stoff(self.hass, self.entry.entry_id, med.name, True)
         data: dict[str, Any] = {
             ATTR_ENTITY_ID: sensor,
             "entry_id": self.entry.entry_id,
             ATTR_PERSON: self.manager.person,
             CONF_USER_ID: self.manager.user_id,
             ATTR_MEDICATION: med.name,
+            ATTR_ACTIVE_INGREDIENT: names["wirkstoff"],
+            ATTR_BRAND_NAME: names["handelsname"],
             ATTR_MEDICATION_ID: med.id,
             "today": self.count_today(med.id, now),
             "month": self.count_month(med.id, now),

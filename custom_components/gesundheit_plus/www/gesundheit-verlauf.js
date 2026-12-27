@@ -36,6 +36,7 @@ button[aria-pressed="true"]{background:var(--primary-text-color);color:var(--car
 button.voll{background:var(--primary-color);border-color:var(--primary-color);color:var(--text-primary-color,#fff)}
 button.icon{border:0;padding:0;width:36px;justify-content:center;color:var(--secondary-text-color)}
 button:disabled{opacity:.5;cursor:default}
+.stoff{color:var(--secondary-text-color);font-size:13px;font-weight:400;overflow-wrap:anywhere}
 .reihe{display:flex;flex-wrap:wrap;gap:8px;align-items:center}
 .schub{margin-left:auto}
 .fehler{color:var(--error-color,#e53935);font-size:14px}
@@ -121,6 +122,8 @@ function gvMelden(text, knopf) {
   ziel.dispatchEvent(new CustomEvent('hass-notification', { detail: { message: text, duration: knopf ? 8000 : 4000, action: knopf }, bubbles: true, composed: true }));
 }
 const gvGeaendert = () => window.dispatchEvent(new CustomEvent('gesundheit-dosis'));
+// Wirkstoff und Handelsname als kleine Zeile, m kommt aus dosis_verlauf oder einstellungen
+const gvStoff = (m) => (m && m.zusatz ? '<div class="stoff">' + gvEsc(m.zusatz) + '</div>' : '');
 const gvName = (n) => n.replace(GV_BEDARF, '');
 const gvPlusTage = (iso, n) => { const d = gvTag(iso); d.setDate(d.getDate() + n); return gvIso(d); };
 // Geltende Phase und noch offene Planung eines Medikaments aus der Antwort von dosis_verlauf
@@ -136,9 +139,9 @@ async function gvZurueck(hass, name) {
 function gvFragen(m, sperre) {
   return (m.fragen || []).map((id) => {
     const p = m.phasen.find((x) => x.id === id), n = gvEsc(gvName(m.name));
-    const text = p.art === 'abgesetzt' ? 'Wird ' + n + ' jetzt abgesetzt?' : p.art === 'pause' ? 'Wird ' + n + ' jetzt pausiert?' : 'Gilt für ' + n + ' jetzt die neue Dosis (' + gvEsc(gvKurz(p)) + ')?';
+    const text = p.art === 'abgesetzt' ? 'Wird ' + n + ' jetzt abgesetzt?' : p.art === 'pause' ? 'Wird ' + n + ' jetzt pausiert?' : 'Gilt für ' + n + ' jetzt die neue Dosis (' + gvEsc(gvKurz(p)) + ')?', stoff = m.zusatz ? gvEsc(m.zusatz) + '. ' : '';
     const ja = p.art === 'abgesetzt' ? 'Ja, absetzen' : p.art === 'pause' ? 'Ja, pausieren' : 'Ja, umstellen', d = ' data-n="' + gvEsc(m.name) + '" data-id="' + id + '"' + (sperre ? ' disabled' : '');
-    return '<div class="frage" role="group" aria-label="Frage"><ha-icon icon="mdi:help-circle"></ha-icon><span><b>' + text + '</b><br><span class="grau">Geplant ab ' + gvDatum(p.ab) + (p.notiz ? ' · ' + gvEsc(p.notiz) : '') + '. Bis zur Antwort bleibt die Erinnerung unverändert.</span></span>'
+    return '<div class="frage" role="group" aria-label="Frage"><ha-icon icon="mdi:help-circle"></ha-icon><span><b>' + text + '</b><br><span class="grau">' + stoff + 'Geplant ab ' + gvDatum(p.ab) + (p.notiz ? ' · ' + gvEsc(p.notiz) : '') + '. Bis zur Antwort bleibt die Erinnerung unverändert.</span></span>'
       + '<button class="voll" data-gv="ja"' + d + '>' + ja + '</button><button data-gv="nein"' + d + '>Nein, wie bisher</button><button data-gv="datum"' + d + '>Anderes Datum</button></div>';
   }).join('');
 }
@@ -250,7 +253,7 @@ class GesundheitDosisDialog extends HTMLElement {
     const titel = f.id ? 'Eintrag ändern' : f.art === 'abgesetzt' ? 'absetzen' : f.art === 'pause' ? 'pausieren' : f.neu ? 'wieder beginnen' : 'Dosis ändern';
     const arten = [['dosis', 'Dosis'], ['abgesetzt', 'Abgesetzt'], ['pause', 'Pause']];
     const slots = f.slots.map((s, i) => '<div class="slot"><span>' + s.name + '</span><input type="time" data-i="' + i + '" data-f="zeit" value="' + gvEsc(s.zeit) + '" aria-label="' + s.name + ' Uhrzeit"><input type="text" data-i="' + i + '" data-f="dosis" maxlength="60" value="' + gvEsc(s.dosis) + '" placeholder="entfällt" aria-label="' + s.name + ' Dosis"></div>').join('');
-    const h = '<h2 id="t">' + n + ': ' + titel + '</h2>'
+    const h = '<div><h2 id="t">' + n + ': ' + titel + '</h2>' + gvStoff(this._m) + '</div>'
       + (f.id ? '<div class="reihe" role="group" aria-label="Art">' + arten.map((a) => '<button type="button" data-a="art" data-v="' + a[0] + '" aria-pressed="' + (f.art === a[0]) + '">' + a[1] + '</button>').join('') + '</div>' : '')
       + (f.art !== 'dosis' ? '' : f.bedarf ? '<label class="feld">Dosis je Einnahme<input type="text" data-i="0" data-f="dosis" maxlength="60" value="' + gvEsc(f.slots[0].dosis) + '"></label>'
         : '<div class="gruppe">Neue Dosis<div class="slots">' + slots + '</div>Leere Dosis = Einnahme entfällt.</div>'
@@ -304,7 +307,7 @@ class GesundheitDosisDialog extends HTMLElement {
 if (!customElements.get('gesundheit-dosis-dialog')) customElements.define('gesundheit-dosis-dialog', GesundheitDosisDialog);
 function gvOeffnen(hass, name, o) { const d = document.createElement('gesundheit-dosis-dialog'); document.body.append(d); d.oeffnen(hass, name, o); }
 
-window.gesundheitPlus = { dosis: gvOeffnen, dienst: gvDienst, fehler: gvFehler, melden: gvMelden, esc: gvEsc, datum: gvDatum, kurz: gvKurz, dosisText: gvDosisText, name: gvName, gilt: gvGilt, plan: gvPlan, planText: gvPlanText,
+window.gesundheitPlus = { dosis: gvOeffnen, dienst: gvDienst, fehler: gvFehler, melden: gvMelden, esc: gvEsc, datum: gvDatum, kurz: gvKurz, dosisText: gvDosisText, name: gvName, stoff: gvStoff, gilt: gvGilt, plan: gvPlan, planText: gvPlanText,
   fragen: gvFragen, zurueck: gvZurueckHtml, klick: gvKlick, knoepfe: gvKnoepfe, css: GV_CSS, dialogCss: GV_DIALOG_CSS, bedarf: GV_BEDARF };
 
 const GV_DOSIS_CSS = GV_CSS + `
@@ -425,7 +428,7 @@ class GesundheitDosisVerlauf extends HTMLElement {
       h += '<div class="karte" data-n="' + gvEsc(m.name) + '"><div class="oben"><h3>' + gvEsc(m.name) + '</h3><span class="stand ' + ic[0] + '"><ha-icon icon="' + ic[1] + '"></ha-icon>'
         + gvEsc(!g ? 'Geplant' : g.art === 'abgesetzt' ? 'Abgesetzt seit ' + gvDatum(g.ab) : g.art === 'pause' ? 'Erinnerungen aus seit ' + gvDatum(g.ab) : gvKurz(g) + ' seit ' + gvDatum(g.ab)) + '</span>'
         + (su ? '<span class="grau">' + gvEsc(gvMengeText(su)) + ' pro Tag</span>' : '')
-        + '</div>' + gvFragen(m, this._laeuft) + this._balken(m, x);
+        + '</div>' + gvStoff(m) + gvFragen(m, this._laeuft) + this._balken(m, x);
       if (s.abweichung) {
         h += '<div class="warn"><ha-icon icon="mdi:bell-alert"></ha-icon><span>' + gvEsc(s.abweichung) + '</span>' + '<button data-a="anpassen"' + (this._laeuft ? ' disabled' : '') + '>Erinnerung anpassen</button></div>';
       }
@@ -436,7 +439,7 @@ class GesundheitDosisVerlauf extends HTMLElement {
         + '<button class="icon" data-a="aendern" data-id="' + p.id + '" aria-label="Eintrag vom ' + gvDatum(p.ab) + ' ändern"><ha-icon icon="mdi:pencil"></ha-icon></button></li>').join('') + '</ul></div>';
     });
     if (ohne.length) {
-      h += '<div class="karte"><h3 style="margin-bottom:8px">Bisher ohne Änderung</h3><div class="spalten">' + ohne.map((m) => { const p = m.phasen[0]; return '<div class="gleich" data-n="' + gvEsc(m.name) + '"><span>' + gvEsc(m.name.replace(' (bei Bedarf)', '')) + '<br><span class="grau">' + gvEsc(gvKurz(p)) + '</span></span><span class="grau">seit ' + gvDatum(p.ab) + '</span><button class="icon" data-gv="dosis" data-n="' + gvEsc(m.name) + '" aria-label="' + gvEsc(gvName(m.name)) + ': Dosis ändern oder absetzen"><ha-icon icon="mdi:pencil"></ha-icon></button></div>'; }).join('') + '</div></div>';
+      h += '<div class="karte"><h3 style="margin-bottom:8px">Bisher ohne Änderung</h3><div class="spalten">' + ohne.map((m) => { const p = m.phasen[0]; return '<div class="gleich" data-n="' + gvEsc(m.name) + '"><span>' + gvEsc(m.name.replace(' (bei Bedarf)', '')) + (gvStoff(m) || '<br>') + '<span class="grau">' + gvEsc(gvKurz(p)) + '</span></span><span class="grau">seit ' + gvDatum(p.ab) + '</span><button class="icon" data-gv="dosis" data-n="' + gvEsc(m.name) + '" aria-label="' + gvEsc(gvName(m.name)) + ': Dosis ändern oder absetzen"><ha-icon icon="mdi:pencil"></ha-icon></button></div>'; }).join('') + '</div></div>';
     }
     this.shadowRoot.innerHTML = h + '</div>';
   }

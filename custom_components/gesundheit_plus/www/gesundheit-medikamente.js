@@ -78,7 +78,7 @@ class GesundheitMedikamente extends HTMLElement {
     const w = x.naechste ? gmWann(x.naechste) : null;
     const plan = x.v ? GM.plan(x.v).filter((p) => p.ab > this._heute).map((p) => '<div class="planung"><ha-icon icon="mdi:calendar-clock"></ha-icon>' + GM.esc(GM.planText(p)) + '</div>').join('') : '';
     let h = '<div class="eintrag"><button class="zeile ' + (x.ab ? '' : z[2]) + '" data-a="auf" data-n="' + GM.esc(x.name) + '" aria-expanded="' + auf + '" aria-controls="m' + i + '"><ha-icon icon="' + (x.ab ? 'mdi:close-octagon-outline' : z[0]) + '"></ha-icon>'
-      + '<span><span class="name">' + GM.esc(x.name) + '</span><br><span class="unter">' + GM.esc(dosis) + (z[1] && !x.ab ? ' · ' + z[1] : '') + '</span></span>'
+      + '<span><span class="name">' + GM.esc(x.name) + '</span>' + (GM.stoff(x.alle[0]) || '<br>') + '<span class="unter">' + GM.esc(dosis) + (z[1] && !x.ab ? ' · ' + z[1] : '') + '</span></span>'
       + '<span class="wann">' + (x.ab ? '<span class="grau">abgesetzt seit</span>' + GM.datum(x.ab) : w ? '<span class="grau">' + w[1] + '</span>' + w[0] : '') + '</span><ha-icon class="pfeil" icon="mdi:chevron-down"></ha-icon></button>';
     if (plan) h += '<div class="zusatz">' + plan + '</div>';
     if (auf) h += '<div class="mehr" id="m' + i + '">' + this._mehr(x) + '</div>';
