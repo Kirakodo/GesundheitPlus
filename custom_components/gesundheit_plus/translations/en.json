@@ -1109,6 +1109,9 @@
     },
     "messgeraet_nicht_da": {
       "message": "The blood meter is not transmitting. Switch it on and try again."
+    },
+    "nothing_to_undo": {
+      "message": "There is nothing to undo for {medication}."
     }
   },
   "services": {
@@ -1517,6 +1520,10 @@
         "id": {
           "name": "Entry",
           "description": "Id of an existing entry to change it."
+        },
+        "umstellen": {
+          "name": "Change reminder",
+          "description": "Also change the reminder, at once or on the planned day. Without it, Gesundheit+ asks on that day. Stopping always asks when planned ahead."
         }
       }
     },
@@ -1675,6 +1682,100 @@
         "id": {
           "name": "ID",
           "description": "ID from \"Get blood values\"."
+        }
+      }
+    },
+    "undo": {
+      "name": "Undo confirmation",
+      "description": "Takes back the last 'taken' or 'skipped' of a medication (within 30 minutes).",
+      "fields": {
+        "entity_id": {
+          "name": "Medication",
+          "description": "Any entity of the medication."
+        }
+      }
+    },
+    "dosis_antworten": {
+      "name": "Answer planned change",
+      "description": "Answers the question on the planned day.",
+      "fields": {
+        "id": {
+          "name": "Entry",
+          "description": "Id of the planned entry."
+        },
+        "antwort": {
+          "name": "Answer",
+          "description": "ja = apply, nein = discard."
+        }
+      }
+    },
+    "dosis_rueckgaengig": {
+      "name": "Undo dose change",
+      "description": "Takes back the last manual change of a medication, including the reminder (within 7 days, if nothing changed since).",
+      "fields": {
+        "name": {
+          "name": "Medication",
+          "description": "Name of the medication."
+        }
+      }
+    },
+    "medikationsplan": {
+      "name": "Medication plan",
+      "description": "Returns the current medication plan, optionally as PDF.",
+      "fields": {
+        "person": {
+          "name": "Person",
+          "description": "Id of the person. Empty = your own."
+        },
+        "pdf": {
+          "name": "PDF",
+          "description": "Also return the PDF (base64)."
+        }
+      }
+    },
+    "plan_angaben": {
+      "name": "Edit medication plan",
+      "description": "Adds details the plan cannot know. Dose, times and reminders do not change.",
+      "fields": {
+        "person": {
+          "name": "Person",
+          "description": "Id of the person. Empty = your own."
+        },
+        "name": {
+          "name": "Medication",
+          "description": "Name of the medication, on-demand ones with ' (bei Bedarf)'."
+        },
+        "geburtsdatum": {
+          "name": "Date of birth",
+          "description": "Printed on the plan. Empty = remove."
+        },
+        "wirkstoff": {
+          "name": "Active ingredient",
+          "description": "Empty = name of the medication."
+        },
+        "handelsname": {
+          "name": "Trade name",
+          "description": "As on the package."
+        },
+        "staerke": {
+          "name": "Strength",
+          "description": "Strength of one tablet, e.g. 50 mg. The plan then shows the number of tablets."
+        },
+        "form": {
+          "name": "Form",
+          "description": "E.g. tablet."
+        },
+        "einheit": {
+          "name": "Unit",
+          "description": "E.g. piece."
+        },
+        "hinweis": {
+          "name": "Note",
+          "description": "E.g. on an empty stomach."
+        },
+        "grund": {
+          "name": "Reason",
+          "description": "What it is taken for."
         }
       }
     }

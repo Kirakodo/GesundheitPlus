@@ -20,6 +20,7 @@ from .const import (
     CONF_MAX_PER_DAY,
     CONF_NAME,
     CONF_TIMES,
+    CONF_TIMES_SINCE,
     CONF_WEEKDAYS,
     DEFAULT_EARLY_MINUTES,
     DEFAULT_LATE_MINUTES,
@@ -64,12 +65,14 @@ class Medication:
     early: timedelta
     late: timedelta
     created_at: datetime | None
+    times_since: datetime | None = None
 
     @classmethod
     def from_subentry(cls, subentry: ConfigSubentry) -> Medication:
         """Build a medication from its config subentry."""
         data = subentry.data
         created = data.get(CONF_CREATED_AT)
+        since = data.get(CONF_TIMES_SINCE)
         return cls(
             id=subentry.subentry_id,
             name=data.get(CONF_NAME) or subentry.title,
@@ -79,6 +82,7 @@ class Medication:
             early=timedelta(minutes=data.get(CONF_EARLY_MINUTES, DEFAULT_EARLY_MINUTES)),
             late=timedelta(minutes=data.get(CONF_LATE_MINUTES, DEFAULT_LATE_MINUTES)),
             created_at=dt_util.parse_datetime(created) if created else None,
+            times_since=dt_util.parse_datetime(since) if since else None,
         )
 
     def slots_on(self, day: date) -> list[datetime]:

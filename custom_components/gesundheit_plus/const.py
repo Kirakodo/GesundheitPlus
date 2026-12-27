@@ -42,6 +42,7 @@ CONF_WEEKDAYS: Final = "weekdays"
 CONF_EARLY_MINUTES: Final = "early_minutes"
 CONF_LATE_MINUTES: Final = "late_minutes"
 CONF_CREATED_AT: Final = "created_at"
+CONF_TIMES_SINCE: Final = "times_since"  # doses before this were never due at these times
 
 DEFAULT_EARLY_MINUTES: Final = 30
 DEFAULT_LATE_MINUTES: Final = 120
@@ -99,6 +100,7 @@ SOURCE_AUTOMATIC: Final = "automatic"
 SERVICE_MARK_TAKEN: Final = "mark_taken"
 SERVICE_SNOOZE: Final = "snooze"
 SERVICE_SKIP: Final = "skip"
+SERVICE_UNDO: Final = "undo"
 SERVICE_GET_HISTORY: Final = "get_history"
 SERVICE_EXPORT_HISTORY: Final = "export_history"
 

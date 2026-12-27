@@ -88,6 +88,12 @@ class DoseHistory:
         self._doses[record.id] = record
         self.async_schedule_save()
 
+    def remove(self, dose_id: str) -> DoseRecord | None:
+        """Forget one dose, e.g. an early confirmation that was taken back."""
+        record = self._doses.pop(dose_id, None)
+        self.async_schedule_save()
+        return record
+
     def remove_medication(self, medication_id: str) -> None:
         """Forget a deleted medication's pause flag (history is kept)."""
         self.paused_medications.discard(medication_id)

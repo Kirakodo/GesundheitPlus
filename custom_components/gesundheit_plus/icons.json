@@ -783,6 +783,21 @@
     },
     "blutwert_loeschen": {
       "service": "mdi:delete"
+    },
+    "undo": {
+      "service": "mdi:undo"
+    },
+    "dosis_antworten": {
+      "service": "mdi:help-circle"
+    },
+    "dosis_rueckgaengig": {
+      "service": "mdi:undo-variant"
+    },
+    "medikationsplan": {
+      "service": "mdi:file-document-outline"
+    },
+    "plan_angaben": {
+      "service": "mdi:file-document-edit-outline"
     }
   }
 }

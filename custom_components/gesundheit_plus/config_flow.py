@@ -93,6 +93,7 @@ from .personen import ist_geraet, ist_messgeraet, ist_waage
 from .validation import (
     MAX_DAYS_PER_MONTH,
     MAX_PER_DAY,
+    mit_beginn,
     validate_measurement,
     validate_medication,
     validate_on_demand,
@@ -415,9 +416,7 @@ class MedicationSubentryFlow(ConfigSubentryFlow):
         if user_input is not None:
             data, errors = validate_medication(user_input)
             if not errors:
-                data[CONF_CREATED_AT] = subentry.data.get(
-                    CONF_CREATED_AT, dt_util.utcnow().isoformat()
-                )
+                mit_beginn(data, subentry.data)
                 return self.async_update_and_abort(
                     self._get_entry(), subentry, title=data[CONF_NAME], data=data
                 )

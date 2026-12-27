@@ -1109,6 +1109,9 @@
     },
     "messgeraet_nicht_da": {
       "message": "Das Blutmessgerät sendet gerade nicht. Schalte es ein und versuche es dann noch einmal."
+    },
+    "nothing_to_undo": {
+      "message": "Für {medication} gibt es nichts zurückzunehmen."
     }
   },
   "services": {
@@ -1517,6 +1520,10 @@
         "id": {
           "name": "Eintrag",
           "description": "Kennung eines vorhandenen Eintrags, um ihn zu ändern."
+        },
+        "umstellen": {
+          "name": "Erinnerung umstellen",
+          "description": "Stellt auch die Erinnerung um, sofort oder am geplanten Tag. Ohne dieses Feld fragt Gesundheit+ am Stichtag nach. Geplantes Absetzen fragt immer nach."
         }
       }
     },
@@ -1675,6 +1682,100 @@
         "id": {
           "name": "ID",
           "description": "Kennung aus „Blutwerte abfragen“."
+        }
+      }
+    },
+    "undo": {
+      "name": "Bestätigung zurücknehmen",
+      "description": "Nimmt das letzte „Eingenommen“ oder „Auslassen“ eines Medikaments zurück (bis 30 Minuten danach).",
+      "fields": {
+        "entity_id": {
+          "name": "Medikament",
+          "description": "Eine beliebige Entität des Medikaments."
+        }
+      }
+    },
+    "dosis_antworten": {
+      "name": "Geplante Änderung bestätigen",
+      "description": "Beantwortet die Frage am Stichtag.",
+      "fields": {
+        "id": {
+          "name": "Eintrag",
+          "description": "Kennung des geplanten Eintrags."
+        },
+        "antwort": {
+          "name": "Antwort",
+          "description": "ja = gilt jetzt, nein = verwerfen."
+        }
+      }
+    },
+    "dosis_rueckgaengig": {
+      "name": "Dosisänderung rückgängig machen",
+      "description": "Nimmt die letzte Änderung eines Medikaments samt Erinnerung zurück (bis 7 Tage danach, solange sich nichts geändert hat).",
+      "fields": {
+        "name": {
+          "name": "Medikament",
+          "description": "Name des Medikaments."
+        }
+      }
+    },
+    "medikationsplan": {
+      "name": "Medikationsplan",
+      "description": "Liefert den aktuellen Medikationsplan, auf Wunsch als PDF.",
+      "fields": {
+        "person": {
+          "name": "Person",
+          "description": "Kennung der Person. Leer = die eigene."
+        },
+        "pdf": {
+          "name": "PDF",
+          "description": "Auch das PDF liefern (base64)."
+        }
+      }
+    },
+    "plan_angaben": {
+      "name": "Medikationsplan ergänzen",
+      "description": "Ergänzt Angaben, die der Plan nicht kennen kann. Dosis, Zeiten und Erinnerungen ändern sich nicht.",
+      "fields": {
+        "person": {
+          "name": "Person",
+          "description": "Kennung der Person. Leer = die eigene."
+        },
+        "name": {
+          "name": "Medikament",
+          "description": "Name des Medikaments, bei Bedarfsmedikamenten mit „ (bei Bedarf)“."
+        },
+        "geburtsdatum": {
+          "name": "Geburtsdatum",
+          "description": "Steht auf dem Plan. Leer = entfernen."
+        },
+        "wirkstoff": {
+          "name": "Wirkstoff",
+          "description": "Leer = Name des Medikaments."
+        },
+        "handelsname": {
+          "name": "Handelsname",
+          "description": "Wie auf der Packung."
+        },
+        "staerke": {
+          "name": "Stärke",
+          "description": "Stärke einer Tablette, z. B. 50 mg. Der Plan zeigt dann die Stückzahl."
+        },
+        "form": {
+          "name": "Form",
+          "description": "Z. B. Tablette."
+        },
+        "einheit": {
+          "name": "Einheit",
+          "description": "Z. B. Stück."
+        },
+        "hinweis": {
+          "name": "Hinweis",
+          "description": "Z. B. nüchtern."
+        },
+        "grund": {
+          "name": "Grund",
+          "description": "Wofür es genommen wird."
         }
       }
     }

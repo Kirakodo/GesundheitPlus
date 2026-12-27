@@ -33,6 +33,7 @@ from .messgeraet import (
     speicher as messgeraet_speicher,
 )
 from .personen import ist_messgeraet, ist_waage, personen
+from .plan import angaben_loeschen, async_setup_plan
 from .scheduler import ReminderManager
 from .schmerz import async_setup_schmerz, speicher as schmerz_speicher
 from .services import async_setup_services
@@ -85,6 +86,7 @@ async def async_setup(hass: HomeAssistant, config: ConfigType) -> bool:
     async_setup_services(hass)
     await async_setup_verlauf(hass)
     async_setup_einstellungen(hass)
+    async_setup_plan(hass)
     async_setup_schmerz(hass)
     async_setup_waage(hass)
     async_setup_messgeraet(hass)
@@ -187,6 +189,7 @@ async def async_remove_entry(hass: HomeAssistant, entry: GesundheitPlusConfigEnt
     await DoseHistory(hass, entry.entry_id).async_remove()
     await MeasurementStore(hass, entry.entry_id).async_remove()
     await IntakeStore(hass, entry.entry_id).async_remove()
+    await angaben_loeschen(hass, entry.entry_id)
     if not [e for e in personen(hass) if e.entry_id != entry.entry_id]:
         await async_verlauf_loeschen(hass)  # gilt für alle Personen gemeinsam
     async_update_dashboard(hass)

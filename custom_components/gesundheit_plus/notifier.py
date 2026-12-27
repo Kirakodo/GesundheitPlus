@@ -3,7 +3,7 @@
 from __future__ import annotations
 
 from collections.abc import Iterable
-from datetime import datetime
+from datetime import date, datetime
 import logging
 from typing import Any
 
@@ -54,6 +54,14 @@ TEXTS: dict[str, dict[str, str]] = {
             "(Grenze: {limit} Tage)."
         ),
         "limit_day": "{person} hat {medication} heute {count}× genommen (Grenze: {limit}×).",
+        "question_abgesetzt": "Wird {medication} jetzt abgesetzt?",
+        "question_pause": "Wird {medication} jetzt pausiert?",
+        "question_dosis": "Gilt für {medication} jetzt die neue Dosis?",
+        "question_message": "Das war ab {date} geplant{plan}. Bis zu deiner Antwort bleibt die Erinnerung unverändert.",
+        "yes_abgesetzt": "Ja, absetzen",
+        "yes_pause": "Ja, pausieren",
+        "yes_dosis": "Ja, umstellen",
+        "no": "Nein, weiter wie bisher",
     },
     "en": {
         "title": "💊 Time for {medication}",
@@ -73,6 +81,14 @@ TEXTS: dict[str, dict[str, str]] = {
             "{person} took {medication} on {days} days this month (limit: {limit} days)."
         ),
         "limit_day": "{person} took {medication} {count}× today (limit: {limit}×).",
+        "question_abgesetzt": "Stop {medication} now?",
+        "question_pause": "Pause {medication} now?",
+        "question_dosis": "Does the new dose of {medication} apply now?",
+        "question_message": "This was planned from {date}{plan}. Reminders stay as they are until you answer.",
+        "yes_abgesetzt": "Yes, stop",
+        "yes_pause": "Yes, pause",
+        "yes_dosis": "Yes, change it",
+        "no": "No, keep as it is",
     },
 }
 
@@ -194,6 +210,37 @@ class Notifier:
             persistent_notification.async_create(
                 self.hass, message, title=title, notification_id=tag
             )
+
+    async def async_send_dose_question(
+        self, services: list[str], name: str, phase: dict[str, Any], *, actions: tuple[str, str]
+    ) -> None:
+        """Ask on the planned day; nothing changes without an answer."""
+        texts, art = self._texts(), phase["art"]
+        plan = ", ".join(f"{g['zeit']} {g['dosis']}" for g in phase["gaben"])
+        day = date.fromisoformat(phase["ab"])
+        await self._async_notify(
+            services,
+            texts[f"question_{art}"].format(medication=name),
+            texts["question_message"].format(
+                date=day.strftime("%d.%m." if texts is TEXTS["de"] else "%b %d"), plan=f" ({plan})" if plan else ""
+            ),
+            {
+                "tag": f"{DOMAIN}_{phase['id']}_question",
+                "group": DOMAIN,
+                "channel": NOTIFICATION_CHANNEL,
+                "sticky": "true",
+                "actions": [
+                    {"action": actions[0], "title": texts[f"yes_{art}"]},
+                    {"action": actions[1], "title": texts["no"]},
+                ],
+            },
+        )
+
+    async def async_clear_dose_question(self, services: list[str], phase_id: str) -> None:
+        """Remove the question once it is answered."""
+        await self._async_notify(
+            services, "", "clear_notification", {"tag": f"{DOMAIN}_{phase_id}_question"}
+        )
 
     async def async_send_reminder(
         self,

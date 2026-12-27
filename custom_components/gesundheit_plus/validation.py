@@ -2,6 +2,7 @@
 
 from __future__ import annotations
 
+from collections.abc import Mapping
 from datetime import datetime, time
 import itertools
 import re
@@ -11,6 +12,7 @@ from homeassistant.util import dt as dt_util
 
 from .const import (
     ALL_WEEKDAYS,
+    CONF_CREATED_AT,
     CONF_DOSAGE,
     CONF_EARLY_MINUTES,
     CONF_LATE_MINUTES,
@@ -21,6 +23,7 @@ from .const import (
     CONF_REMINDER_ENABLED,
     CONF_REMINDER_TIME,
     CONF_TIMES,
+    CONF_TIMES_SINCE,
     CONF_WEEKDAYS,
     DEFAULT_EARLY_MINUTES,
     DEFAULT_LATE_MINUTES,
@@ -189,6 +192,17 @@ def validate_medication(user_input: dict[str, Any]) -> tuple[dict[str, Any], dic
 # Highest values accepted for the limits of an on-demand medication
 MAX_DAYS_PER_MONTH = 31
 MAX_PER_DAY = 24
+
+
+def mit_beginn(data: dict[str, Any], alt: Mapping[str, Any] | None) -> dict[str, Any]:
+    """Keep the creation time; new times count from now, so no past dose shows up as missed."""
+    jetzt = dt_util.utcnow().isoformat()
+    data[CONF_CREATED_AT] = (alt or {}).get(CONF_CREATED_AT) or jetzt
+    if alt:
+        gleich = all(data[k] == list(alt.get(k, [])) for k in (CONF_TIMES, CONF_WEEKDAYS))
+        if since := alt.get(CONF_TIMES_SINCE) if gleich else jetzt:
+            data[CONF_TIMES_SINCE] = since
+    return data
 
 
 def _parse_limit(value: Any, maximum: int) -> int | None:

@@ -23,6 +23,7 @@ from .personen import geladene_personen
 from .validation import (
     MAX_DAYS_PER_MONTH,
     MAX_PER_DAY,
+    mit_beginn,
     parse_weekdays,
     validate_medication,
     validate_on_demand,
@@ -102,6 +103,9 @@ def _lesen(hass: HomeAssistant, entry: ConfigEntry) -> dict:
         "wochentage": sorted(set(x.weekdays)), "frueher": int(x.early.total_seconds() // 60),
         "verpasst_nach": int(x.late.total_seconds() // 60),
         "aktiv": not m.is_paused(x.id), "status": reg.async_get_entity_id("sensor", c.DOMAIN, f"{x.id}_status"),
+        "naechste": n.isoformat() if (n := m.next_dose(x.id, jetzt)) and not m.is_paused(x.id) else None,
+        "stand": m.medication_status(x.id, jetzt).value, "zuruecknehmbar": m.undoable(x.id) is not None,
+        "bestaetigbar": not m.is_paused(x.id) and m.find_actionable_dose(x.id, jetzt) is not None,
         "verpasst": [r.scheduled.isoformat() for r in m.missed_doses(x.id, jetzt)],
     } for x in m.medications.values()]
     b = m.on_demand
@@ -155,7 +159,7 @@ def async_setup_einstellungen(hass: HomeAssistant) -> None:
         data, errors = (validate_medication if plan else validate_on_demand)(neu)
         _pruefe(errors)
         if plan:
-            data[c.CONF_CREATED_AT] = (sub.data.get(c.CONF_CREATED_AT) if sub else None) or dt_util.utcnow().isoformat()
+            mit_beginn(data, sub.data if sub else None)
         # Erst prüfen, dann schalten: bei einem Eingabefehler bleibt alles, wie es war
         if sub and plan and "aktiv" in d and d["aktiv"] == m.is_paused(sub.subentry_id):
             await m.async_set_paused(sub.subentry_id, not d["aktiv"])

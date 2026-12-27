@@ -3,6 +3,7 @@
 from __future__ import annotations
 
 from collections.abc import Callable, Coroutine
+from dataclasses import replace
 from datetime import datetime, timedelta
 import logging
 from types import MappingProxyType
@@ -84,11 +85,12 @@ from .models import DoseRecord, DoseStatus, Medication, dose_id_for
 from .notifier import Notifier, parse_action
 from .on_demand import OnDemandTracker
 from .schmerz import Tagebuch
-from .validation import validate_medication
+from .validation import mit_beginn, validate_medication
 
 _LOGGER = logging.getLogger(__name__)
 
 REFRESH_INTERVAL = timedelta(minutes=15)
+UNDO_WINDOW = timedelta(minutes=30)
 
 RESOLVE_EVENTS = {
     DoseStatus.TAKEN: EVENT_DOSE_TAKEN,
@@ -105,6 +107,8 @@ class ReminderManager:
         self.hass = hass
         self.entry = entry
         self.entry_id = entry.entry_id
+        # Last confirmation per medication, to take back a wrong tap
+        self._letzte: dict[str, tuple[str, DoseRecord | None, datetime]] = {}
         self.person: str = entry.data[CONF_PERSON_NAME]
         self.user_id: str | None = entry.data.get(CONF_USER_ID) or None
         self.notify_services: list[str] = list(entry.data.get(CONF_NOTIFY_SERVICES, []))
@@ -212,6 +216,8 @@ class ReminderManager:
                 continue
             deadline = scheduled + med.late
             if record is None:
+                if med.times_since and scheduled < med.times_since:
+                    continue  # other times applied back then
                 record = self._new_record(med, scheduled)
             if paused:
                 await self._async_resolve(record, DoseStatus.PAUSED, source=SOURCE_AUTOMATIC)
@@ -419,6 +425,9 @@ class ReminderManager:
         at: datetime | None = None,
     ) -> None:
         """Give a dose its final status."""
+        if status in (DoseStatus.TAKEN, DoseStatus.SKIPPED):
+            bekannt = self.history.get(record.id) is not None
+            self._letzte[record.medication_id] = (record.id, replace(record) if bekannt else None, dt_util.utcnow())
         had_reminder = record.reminders_sent > 0
         self._cancel_dose_timers(record.id)
         record.status = status
@@ -559,6 +568,37 @@ class ReminderManager:
         self.correction.pop(med_id, None)
         return record
 
+    def undoable(self, med_id: str) -> str | None:
+        """Id of the dose whose last confirmation can still be taken back."""
+        dose_id, _alt, wann = self._letzte.get(med_id, (None, None, None))
+        return dose_id if wann and dt_util.utcnow() - wann < UNDO_WINDOW else None
+
+    async def async_undo(self, med_id: str) -> None:
+        """Take back the last 'taken' or 'skipped', e.g. after a wrong tap."""
+        med = self._get_med(med_id)
+        if (dose_id := self.undoable(med_id)) is None:
+            raise ServiceValidationError(
+                translation_domain=DOMAIN,
+                translation_key="nothing_to_undo",
+                translation_placeholders={"medication": med.name},
+            )
+        _dose_id, alt, _wann = self._letzte.pop(med_id)
+        now = dt_util.utcnow()
+        if alt is None:
+            # Confirmed early: the dose is simply still to come, or due by now
+            record = self.history.remove(dose_id)
+            if record and record.scheduled <= now:
+                await self._async_restore(med, now)
+        else:
+            self.history.upsert(alt)
+            if alt.is_open and alt.scheduled + med.late <= now:
+                await self._async_resolve(
+                    alt, DoseStatus.MISSED, source=SOURCE_AUTOMATIC, at=alt.scheduled + med.late
+                )
+            elif alt.is_open:
+                self._arm_dose(alt, med, now)
+        self.async_notify_entities()
+
     def missed_doses(self, med_id: str, now: datetime, days: int = 30) -> list[DoseRecord]:
         """Missed doses of the last `days` days, newest first (for corrections)."""
         records = self.history.records(
@@ -652,7 +692,7 @@ class ReminderManager:
         data, errors = validate_medication({**subentry.data, **changes})
         if errors:
             self._raise_invalid(errors)
-        data[CONF_CREATED_AT] = subentry.data.get(CONF_CREATED_AT, dt_util.utcnow().isoformat())
+        mit_beginn(data, subentry.data)
         self.hass.config_entries.async_update_subentry(
             self.entry, subentry, title=data[CONF_NAME], data=data
         )

@@ -246,6 +246,10 @@ dosis_eintragen:
     id:
       selector:
         text:
+    umstellen:
+      default: false
+      selector:
+        boolean:
 dosis_loeschen:
   fields:
     id:
@@ -380,3 +384,70 @@ blutwerte:
 blutwert_loeschen:
   fields:
     id: {required: true, selector: {text: }}
+undo:
+  fields:
+    entity_id:
+      required: true
+      selector:
+        entity:
+          integration: gesundheit_plus
+dosis_antworten:
+  fields:
+    id:
+      required: true
+      selector:
+        text:
+    antwort:
+      required: true
+      selector:
+        select:
+          options:
+          - ja
+          - nein
+dosis_rueckgaengig:
+  fields:
+    name:
+      required: true
+      selector:
+        text:
+medikationsplan:
+  fields:
+    person:
+      selector:
+        text:
+    pdf:
+      default: false
+      selector:
+        boolean:
+plan_angaben:
+  fields:
+    person:
+      selector:
+        text:
+    name:
+      selector:
+        text:
+    geburtsdatum:
+      selector:
+        date:
+    wirkstoff:
+      selector:
+        text:
+    handelsname:
+      selector:
+        text:
+    staerke:
+      selector:
+        text:
+    form:
+      selector:
+        text:
+    einheit:
+      selector:
+        text:
+    hinweis:
+      selector:
+        text:
+    grund:
+      selector:
+        text:

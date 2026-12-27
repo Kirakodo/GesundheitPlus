@@ -45,6 +45,7 @@ from .const import (
     SERVICE_MARK_TAKEN,
     SERVICE_SKIP,
     SERVICE_SNOOZE,
+    SERVICE_UNDO,
     SOURCE_SERVICE,
     SUBENTRY_MEASUREMENT,
 )
@@ -495,6 +496,10 @@ def async_setup_services(hass: HomeAssistant) -> None:
         manager, med_id = _resolve_medication(hass, call.data[ATTR_ENTITY_ID])
         await manager.async_skip(med_id, source=SOURCE_SERVICE, user_id=call.context.user_id)
 
+    async def undo(call: ServiceCall) -> None:
+        manager, med_id = _resolve_medication(hass, call.data[ATTR_ENTITY_ID])
+        await manager.async_undo(med_id)
+
     async def get_history(call: ServiceCall) -> ServiceResponse:
         people = []
         for manager, med_id in _managers(hass, call):
@@ -521,6 +526,7 @@ def async_setup_services(hass: HomeAssistant) -> None:
     hass.services.async_register(DOMAIN, SERVICE_MARK_TAKEN, mark_taken, MARK_TAKEN_SCHEMA)
     hass.services.async_register(DOMAIN, SERVICE_SNOOZE, snooze, SNOOZE_SCHEMA)
     hass.services.async_register(DOMAIN, SERVICE_SKIP, skip, MEDICATION_SCHEMA)
+    hass.services.async_register(DOMAIN, SERVICE_UNDO, undo, MEDICATION_SCHEMA)
     hass.services.async_register(
         DOMAIN,
         SERVICE_GET_HISTORY,
