@@ -1661,6 +1661,10 @@
         "anzahl": {
           "name": "Anzahl",
           "description": "Wie viele Einträge."
+        },
+        "person": {
+          "name": "Person",
+          "description": "Nur Werte dieser Person. Leer: alle."
         }
       }
     },

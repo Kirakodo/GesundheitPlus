@@ -25,8 +25,8 @@ import voluptuous as vol
 
 from .body import BodyTracker
 from .const import CONF_DASHBOARD, DEFAULT_DASHBOARD, DOMAIN
-from .metrics import BLOOD_PRESSURE, METRICS, WAIST, WEIGHT, field_title, metric_title
-from .personen import personen, waagen
+from .metrics import BLOOD_PRESSURE, BLOOD_VALUES, METRICS, WAIST, WEIGHT, field_title, metric_title
+from .personen import messgeraete, personen, waagen
 from .scheduler import ReminderManager
 from .waage import OPT_PERSON
 
@@ -1389,6 +1389,14 @@ PERSON_SOURCES = {
     "bauchumfang": ("sensor", "waist_last"),
     "schmerz": ("sensor", "schmerz"),
     "app_nachrichten": ("switch", "app_nachrichten"),
+    "blut_schnitt": ("sensor", "blood_glucose_average_7d"),
+    **{f"blut_{m.key}": ("sensor", f"{m.key}_last") for m in BLOOD_VALUES},
+    **{f"blut_{m.key}_zeit": ("sensor", f"{m.key}_last_measured") for m in BLOOD_VALUES},
+}
+METER_SOURCES = {
+    "messgeraet_lesen": ("button", "lesen"),
+    "messgeraet_status": ("sensor", "status"),
+    "messgeraet_gelesen": ("sensor", "gelesen"),
 }
 SCALE_SOURCES = {
     "koerperfett": "korperfett",
@@ -1417,12 +1425,17 @@ def card_sources(hass: HomeAssistant, user: User) -> list[dict[str, Any]]:
             if scale.options.get(OPT_PERSON) == manager.entry_id:
                 address = scale.data[CONF_ADDRESS]
                 found |= {k: ids.get("sensor", f"{address}_{end}") for k, end in SCALE_SOURCES.items()}
+        for meter in messgeraete(hass):
+            if meter.options.get(OPT_PERSON) == manager.entry_id:
+                address = meter.data[CONF_ADDRESS]
+                found |= {k: ids.get(d, f"{address}_{end}") for k, (d, end) in METER_SOURCES.items()}
         result.append(
             {
                 "id": manager.entry_id,
                 "name": manager.person,
                 "user_id": manager.user_id,
                 "dashboard": _dashboard_path(hass, manager.entry_id),
+                "koerper_seite": body_url(hass, manager.entry_id),
                 "entitaeten": {k: v for k, v in found.items() if v},
             }
         )

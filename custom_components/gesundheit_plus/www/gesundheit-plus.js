@@ -8,7 +8,7 @@
  *   Option "ansichten": feste Ansichten im Strategie-Code.
  *
  * Karten: gesundheit-faellig-card, gesundheit-koerper-card, gesundheit-statistik-card,
- *   gesundheit-statistik-seite, gesundheit-wiegungen-card
+ *   gesundheit-statistik-seite, gesundheit-wiegungen-card, gesundheit-blutwerte-card
  */
 
 // Version und Fingerabdruck stehen in der Adresse; die beiden Zusatzdateien bekommen dieselbe
@@ -166,14 +166,14 @@ function gpStandardSeiten(hass, personen) {
 
 // Alle Diagramme der Integration von ihren Seiten nehmen und auf der Statistik-Seite sammeln.
 // Das Gewicht steht dort schon in der eigenen Karte und entfällt.
-function gpDiagrammeUmziehen(views, ziel) {
+function gpDiagrammeUmziehen(views, ziel, doppelt) {
   const cards = [];
   views.forEach(function (view) {
     if (!Array.isArray(view.sections)) return;
     view.sections = view.sections.filter(function (sec) {
       const weg = (sec.cards || []).filter(function (c) { return c.type === 'statistics-graph' || c.type === 'history-graph'; });
       if (!weg.length) return true;
-      weg.forEach(function (c) { if (!/_(gewicht|bmi)"/.test(JSON.stringify(c.entities))) cards.push(c); });
+      weg.forEach(function (c) { const t = JSON.stringify(c.entities); if (!/_(gewicht|bmi)"/.test(t) && !doppelt.some(function (id) { return t.indexOf('"' + id + '"') >= 0; })) cards.push(c); });
       sec.cards = sec.cards.filter(function (c) { return weg.indexOf(c) < 0; });
       return sec.cards.some(function (c) { return c.type !== 'heading' && c.type !== 'markdown'; });
     });
@@ -185,6 +185,68 @@ function gpDiagrammeUmziehen(views, ziel) {
       if (g) g.zusatz = (g.zusatz || []).concat(cards);
     });
   });
+}
+
+// Blutwerte: Schlüssel, Name, Nachkommastellen
+const GP_BLUT = [['blood_glucose', 'Blutzucker', 1], ['ketone', 'Keton', 1], ['uric_acid', 'Harnsäure', 1], ['cholesterol', 'Cholesterin', 0], ['hemoglobin', 'Hämoglobin', 1], ['hematocrit', 'Hämatokrit', 0]];
+const GP_MAHLZEIT = { fasting: 'nüchtern', after_meal: 'nach dem Essen' };
+// Gespeichert wird in mg/dL; der Sensor kann auf mmol/L umgestellt sein
+function gpBlutFaktor(hass, id, key) {
+  const st = hass.states[id];
+  return key === 'blood_glucose' && st && st.attributes.unit_of_measurement === 'mmol/L' ? 1 / 18 : 1;
+}
+
+// Seite "Blutwerte" und Bereich in der Statistik, sobald jemand ein Messgerät oder Blutwerte hat.
+// Gilt auch für eigene Seiten; eine eigene Seite "blutwerte" oder ein eigener Bereich "blut" bleibt unverändert.
+function gpBlutErgaenzen(hass, vorn, personen) {
+  const einer = personen.length === 1, karten = [], ids = [];
+  const mit = personen.filter(function (p) { return p.entitaeten.messgeraet_lesen || GP_BLUT.some(function (b) { return p.entitaeten['blut_' + b[0]]; }); });
+  if (!mit.length) return ids;
+  mit.forEach(function (p) {
+    GP_BLUT.forEach(function (b) {
+      const id = p.entitaeten['blut_' + b[0]];
+      if (!id) return;
+      ids.push(id);
+      karten.push(Object.assign({ entity: id, title: b[1] + (einer ? '' : ' (' + p.name + ')'), quelle: 'blutwerte', feld: b[0], person: p.name }, b[0] === 'blood_glucose' ? { zonen: 'blutzucker' } : {}));
+    });
+  });
+  let statistik = '';
+  vorn.forEach(function (v) {
+    (v.sections || []).forEach(function (sec) {
+      (sec.cards || []).forEach(function (c) {
+        if (v.path !== 'statistik' || c.type !== 'custom:gesundheit-statistik-seite' || !Array.isArray(c.gruppen) || !karten.length) return;
+        statistik = '/statistik#blut';
+        if (c.gruppen.some(function (g) { return g.id === 'blut'; })) return;
+        const nach = c.gruppen.findIndex(function (g) { return g.id === 'koerper'; });
+        c.gruppen.splice(nach < 0 ? c.gruppen.length : nach + 1, 0, { id: 'blut', name: 'Blutwerte', icon: 'mdi:water', karten: karten });
+      });
+    });
+  });
+  if (vorn.some(function (v) { return v.path === 'blutwerte'; })) return ids;
+  const sections = [];
+  mit.forEach(function (p) {
+    const e = p.entitaeten, von = einer ? '' : ' (' + p.name + ')';
+    const link = function (name, icon, ziel) { return { type: 'button', name: name, icon: icon, show_state: false, icon_height: '24px', tap_action: { action: 'navigate', navigation_path: ziel }, grid_options: { columns: 12, rows: 1 } }; };
+    const kachel = function (id, name, extra) { return Object.assign({ type: 'tile', entity: id, name: name, grid_options: { columns: 6 } }, extra || {}); };
+    const werte = [{ type: 'heading', heading: 'Blutwerte' + von, icon: 'mdi:water' }];
+    GP_BLUT.forEach(function (b) {
+      if (e['blut_' + b[0]]) werte.push(kachel(e['blut_' + b[0]], b[1]));
+      if (b[0] === 'blood_glucose' && e.blut_schnitt) werte.push(kachel(e.blut_schnitt, 'Blutzucker, 7 Tage'));
+    });
+    if (werte.length === 1) werte.push({ type: 'markdown', content: 'Noch keine Messung. Nach dem ersten Messen erscheinen die Werte hier.' });
+    if (statistik) werte.push(link('Verlauf ansehen', 'mdi:chart-line', gpBasis() + statistik));
+    sections.push({ type: 'grid', cards: werte });
+    if (e.messgeraet_lesen) sections.push({ type: 'grid', cards: [{ type: 'heading', heading: 'Messungen' + von, icon: 'mdi:format-list-bulleted' },
+      { type: 'custom:gesundheit-blutwerte-card', person: p.name, anzahl: 15, grid_options: { columns: 'full' } }] });
+    const geraet = [{ type: 'heading', heading: e.messgeraet_lesen ? 'Messgerät' + von : 'Eintragen' + von, icon: 'mdi:diabetes' }];
+    if (e.messgeraet_lesen) geraet.push(kachel(e.messgeraet_lesen, 'Jetzt auslesen', { icon: 'mdi:bluetooth-transfer', hide_state: true, grid_options: { columns: 12 }, tap_action: { action: 'perform-action', perform_action: 'button.press', target: { entity_id: e.messgeraet_lesen } } }));
+    if (e.messgeraet_status) geraet.push(kachel(e.messgeraet_status, 'Status'));
+    if (e.messgeraet_gelesen) geraet.push(kachel(e.messgeraet_gelesen, 'Zuletzt gelesen'));
+    if (p.koerper_seite) geraet.push(link('Messwert von Hand eintragen', 'mdi:pencil-plus', gpBasis() + '/' + p.koerper_seite.split('/').pop()));
+    sections.push({ type: 'grid', cards: geraet });
+  });
+  vorn.push({ title: 'Blutwerte', path: 'blutwerte', icon: 'mdi:water', type: 'sections', max_columns: 3, sections: sections });
+  return ids;
 }
 
 class GesundheitPlusStrategy {
@@ -232,8 +294,9 @@ class GesundheitPlusStrategy {
       }
     } else vorn = personen.length ? gpStandardSeiten(hass, personen) : [];
     vorn = JSON.parse(JSON.stringify(vorn));
+    const blut = gpBlutErgaenzen(hass, vorn, personen);
     const statistik = vorn.find(function (v) { return v.path === 'statistik'; });
-    if (statistik) gpDiagrammeUmziehen(views, statistik);
+    if (statistik) gpDiagrammeUmziehen(views, statistik, blut);
     cfg.views = vorn.concat(Array.isArray(config.ansichten) ? config.ansichten : [], views);
     return cfg;
   }
@@ -753,7 +816,7 @@ class GesundheitKoerperCard extends HTMLElement {
     const hass = this._hass, self = this;
     const schmerz = this._schmerz();
     const sig = JSON.stringify([this._config, this._sel, schmerz, this._tag, this._alle, this._tb, this._tbAttr(),
-      ['gewicht', 'gewicht_7_tage', 'groesse', 'bmi', 'bmi_kategorie'].concat(GP_WAAGE).map(function (k) { return self._text(self._quelle(k)); }),
+      ['gewicht', 'gewicht_7_tage', 'groesse', 'bmi', 'bmi_kategorie'].concat(GP_WAAGE, 'blut_schnitt', GP_BLUT.reduce(function (l, b) { return l.concat('blut_' + b[0], 'blut_' + b[0] + '_zeit'); }, [])).map(function (k) { return self._text(self._quelle(k)); }),
       ['heart_rate', 'resting_heart_rate', 'oxygen_saturation', 'sleep_duration', 'daily_steps', 'total_calories_burned', 'systolic_blood_pressure', 'diastolic_blood_pressure', 'deep_sleep_duration', 'rem_sleep_duration', 'respiratory_rate', 'heart_rate_variability', 'body_fat', 'daily_distance', 'daily_floors'].map(function (e) { return self._text(self._handy(e)); })]);
     if (sig === this._sig) return;
     this._sig = sig;
@@ -784,6 +847,13 @@ class GesundheitKoerperCard extends HTMLElement {
       koerperdaten += wk('Körperfett', 'koerperfett', wann) + wk('Muskelmasse', 'muskel') + wk('Körperwasser', 'wasser')
         + wk('Knochenmasse', 'knochen') + wk('Viszeralfett', 'viszeral', 'Normal bis 9') + wk('Grundumsatz', 'grundumsatz');
     }
+    GP_BLUT.forEach(function (b) {
+      if (self._zahl(self._quelle('blut_' + b[0])) === null) return;
+      const w = self._wertTeil(self._quelle('blut_' + b[0])), zs = hass.states[self._quelle('blut_' + b[0] + '_zeit')], t = zs ? new Date(zs.state) : null;
+      const schnitt = b[0] === 'blood_glucose' ? self._zahl(self._quelle('blut_schnitt')) : null;
+      const wann = t && !isNaN(t) ? t.toLocaleString('de-DE', { day: '2-digit', month: '2-digit', hour: '2-digit', minute: '2-digit' }) : '';
+      koerperdaten += self._kpi(b[1], w[0], w[1], wann + (schnitt === null ? '' : (wann ? ' · ' : '') + 'Ø 7 Tage ' + gpZahl(schnitt, w[1] === 'mmol/L' ? 1 : 0)));
+    });
 
     // Ausgewählte Region
     const reg = GP_REGIONEN[this._sel], st = this._stufe(this._sel, schmerz), au = this._auto(this._sel);
@@ -1017,9 +1087,11 @@ const GP_DASH_CSS = ''
 const GP_ZONEN = {
   bmi: [[null, 18.5, 'Untergewicht', '#4a90e2'], [18.5, 25, 'Normal', '#43a047'], [25, 30, 'Übergewicht', '#ffa600'], [30, null, 'Adipositas', '#db4437']],
   spo2: [[null, 90, 'Kritisch', '#db4437'], [90, 95, 'Niedrig', '#ffa600'], [95, null, 'Normal', '#43a047']],
+  // Zielbereich für Menschen mit Diabetes nach internationalem Konsens (Zeit im Zielbereich), in mg/dL
+  blutzucker: [[null, 70, 'Niedrig', '#db4437'], [70, 180, 'Zielbereich bei Diabetes', '#43a047'], [180, null, 'Hoch', '#ffa600']],
   ruhepuls: [[null, 50, 'Niedrig', '#4a90e2'], [50, 90, 'Normal', '#43a047'], [90, 100, 'Erhöht', '#ffa600'], [100, null, 'Hoch', '#db4437']]
 };
-const GP_ZONEN_NAMEN = { '': 'Keine', bmi: 'BMI (Untergewicht … Adipositas)', gewicht: 'Gewicht nach BMI-Zonen (braucht Körpergröße)', spo2: 'Sauerstoff (SpO₂)', ruhepuls: 'Ruhepuls' };
+const GP_ZONEN_NAMEN = { '': 'Keine', bmi: 'BMI (Untergewicht … Adipositas)', gewicht: 'Gewicht nach BMI-Zonen (braucht Körpergröße)', spo2: 'Sauerstoff (SpO₂)', ruhepuls: 'Ruhepuls', blutzucker: 'Blutzucker (Zielbereich bei Diabetes)' };
 
 // Monotone kubische Kurve durch Punkte [[x, y], ...]; schießt nicht über die Werte hinaus (Fritsch-Carlson)
 function gpKurve(p, anfang) {
@@ -1161,6 +1233,10 @@ class GesundheitStatistikCard extends HTMLElement {
       if (!(cm > 50)) return [];
       const f = Math.pow(cm / 100, 2);
       return GP_ZONEN.bmi.map(function (x) { return [x[0] == null ? null : x[0] * f, x[1] == null ? null : x[1] * f, x[2], x[3]]; });
+    }
+    if (z === 'blutzucker') {
+      const f = gpBlutFaktor(this._hass, this._config.entity, 'blood_glucose');
+      return GP_ZONEN.blutzucker.map(function (x) { return [x[0] == null ? null : x[0] * f, x[1] == null ? null : x[1] * f, x[2], x[3]]; });
     }
     return GP_ZONEN[z] || [];
   }
@@ -1403,8 +1479,23 @@ const GP_STAT_CSS = GP_KNOPF_CSS
 /* ------------------------------------------------------------------ Statistik-Seite */
 // Alle Verläufe an einer Stelle: ein Zeitraum für alle Diagramme, Bereiche als Filter, ein gemeinsamer Abruf.
 // gruppen: [{ id, name, icon, karten: [Konfiguration der Statistik-Karte …], zusatz: [HA-Karten] }]; Karte { uebungen: true } = Übungsauswahl,
-// Karte { quelle: 'schmerz_tagebuch' } = stärkster Schmerz je Tag aus dem Tagebuch
+// Karte { quelle: 'schmerz_tagebuch' } = stärkster Schmerz je Tag aus dem Tagebuch,
+// Karte { quelle: 'blutwerte', feld } = Messungen der Person nach Messzeit (nachgeladene Werte stehen am richtigen Tag)
 function gpUebung(m) { return String(m.name || m.statistic_id.slice(9)).replace(/^Training:?\s+/, '').replace(/\s+Gewicht$/, ''); }
+
+// Einzelne Messungen je Kalendertag zusammenfassen
+function gpTageswerte(werte, feld, faktor) {
+  const tage = {};
+  werte.forEach(function (m) {
+    if (m.metric !== feld) return;
+    const d = new Date(m.measured_at); d.setHours(0, 0, 0, 0);
+    (tage[d.getTime()] = tage[d.getTime()] || []).push(Number(m.value) * faktor);
+  });
+  return Object.keys(tage).map(Number).sort(function (a, b) { return a - b; }).map(function (t) {
+    const l = tage[t];
+    return { start: t, min: Math.min.apply(null, l), max: Math.max.apply(null, l), mean: l.reduce(function (a, b) { return a + b; }, 0) / l.length };
+  });
+}
 
 class GesundheitStatistikSeite extends HTMLElement {
   static getStubConfig() { return { gruppen: [] }; }
@@ -1540,15 +1631,23 @@ class GesundheitStatistikSeite extends HTMLElement {
             .filter(function (z) { return z.start >= start.getTime(); }).sort(function (a, b) { return a.start - b.start; });
         } catch (e) { /* Tagebuch nicht erreichbar: Langzeitstatistik zeigen */ }
       }
+      const blut = this._abschnitte.reduce(function (l, a) { return l.concat(a.karten); }, []).filter(function (k) { return k.cfg.quelle === 'blutwerte'; });
+      for (const name of new Set(blut.map(function (k) { return k.cfg.person; }))) {
+        try {
+          const s = await gpDienst(this._hass, 'get_measurements', { config_entry_id: gpPerson(this._hass, null, name).id, start: start.toISOString() });
+          const werte = ((s.response && s.response.people) || []).reduce(function (l, p) { return l.concat(p.measurements || []); }, []);
+          blut.filter(function (k) { return k.cfg.person === name; }).forEach(function (k) { r[k.id] = gpTageswerte(werte, k.cfg.feld, gpBlutFaktor(this._hass, k.id, k.cfg.feld)); }, this);
+        } catch (e) { /* Messwerte nicht erreichbar: Langzeitstatistik zeigen */ }
+      }
       if (lauf !== this._lauf) return;
       const hass = this._hass;
       this._abschnitte.forEach(function (a) {
         const nie = [], jetzt = [], null_ = [];
         a.karten.forEach(function (k) {
-          const zeilen = r[k.id] || [], da = !!meta[k.id] && zeilen.length > 0, name = k.cfg.title || (meta[k.id] && meta[k.id].name) || k.id;
+          const zeilen = r[k.id] || [], blutwert = k.cfg.quelle === 'blutwerte', da = (!!meta[k.id] || blutwert) && zeilen.length > 0, name = k.cfg.title || (meta[k.id] && meta[k.id].name) || k.id;
           k.huelle.hidden = !da;
-          if (!da) { (meta[k.id] && tage ? jetzt : nie).push(name || 'Übung'); return; }
-          if (meta[k.id].has_sum && !zeilen.some(function (z) { return z.change > 0; })) { k.huelle.hidden = true; null_.push(name); return; }
+          if (!da) { ((blutwert ? !isNaN(parseFloat((hass.states[k.id] || {}).state)) : meta[k.id]) && tage ? jetzt : nie).push(name || 'Übung'); return; }
+          if (!blutwert && meta[k.id].has_sum && !zeilen.some(function (z) { return z.change > 0; })) { k.huelle.hidden = true; null_.push(name); return; }
           k.karte.setConfig(Object.assign({}, k.cfg, { entity: k.id, days: tage, title: k.cfg.uebungen ? gpUebung(meta[k.id]) : k.cfg.title }));
           k.karte.vorgeben(hass, meta[k.id], zeilen, tage);
         });
@@ -1655,10 +1754,86 @@ class GesundheitWiegungenCard extends HTMLElement {
 }
 gpDefinieren('gesundheit-wiegungen-card', GesundheitWiegungenCard);
 
+// Protokoll des Blutmessgeräts mit Löschen einzelner Messungen. Der Wert bei der Person wird mitgelöscht.
+class GesundheitBlutwerteCard extends HTMLElement {
+  static getConfigForm() {
+    return { schema: [
+      { name: 'title', selector: { text: {} } }, { name: 'person', selector: { text: {} } },
+      { name: 'anzahl', selector: { number: { min: 1, max: 100, mode: 'box' } } }
+    ], computeLabel: function (s) { return { title: 'Überschrift', person: 'Person (leer = angemeldete)', anzahl: 'Anzahl' }[s.name]; } };
+  }
+  static getStubConfig() { return { title: 'Messungen', anzahl: 15 }; }
+  setConfig(c) { this._config = c || {}; this._stand = null; if (this._hass) this.hass = this._hass; }
+  set hass(hass) {
+    this._hass = hass;
+    const p = gpPerson(hass, this, this._config.person), g = p.entitaeten.messgeraet_gelesen;
+    const stand = [p.id, g].concat(GP_BLUT.map(function (b) { return p.entitaeten['blut_' + b[0]]; })).map(function (e) { return e && hass.states[e] ? hass.states[e].last_updated : e; }).join('|');
+    if (stand !== this._stand) { this._stand = stand; this._laden(); }
+  }
+  getCardSize() { return 6; }
+  getGridOptions() { return { columns: 'full' }; }
+  quellenNeu() { if (this._hass) this.hass = this._hass; }
+  async _laden() {
+    const p = gpPerson(this._hass, this, this._config.person);
+    if (!p.id) { this._liste = []; this._zeichnen(); return; }
+    const lauf = this._lauf = (this._lauf || 0) + 1;
+    let liste = [], fehler = '';
+    try {
+      const r = await gpDienst(this._hass, 'blutwerte', { anzahl: Number(this._config.anzahl) || 15, person: p.id });
+      liste = (r.response && r.response.blutwerte) || [];
+    } catch (e) { fehler = 'Messungen nicht lesbar (' + (e.message || e.code || e) + ')'; }
+    if (lauf !== this._lauf) return;
+    this._liste = liste; this._fehler = fehler;
+    this._zeichnen();
+  }
+  _wert(w) {
+    const b = GP_BLUT.find(function (x) { return x[0] === w.art; });
+    if (!b || w.wert == null) return 'Rohwert ' + w.rohwert;
+    const f = gpBlutFaktor(this._hass, gpPerson(this._hass, this, this._config.person).entitaeten['blut_' + w.art], w.art);
+    return gpZahl(w.wert * f, b[2]) + ' ' + (f === 1 ? w.einheit : 'mmol/L');
+  }
+  _name(w) { const b = GP_BLUT.find(function (x) { return x[0] === w.art; }); return b ? b[1] : 'Unbekannte Messart'; }
+  async _loeschen(w) {
+    const wann = new Date(w.zeit).toLocaleString('de-DE', { dateStyle: 'short', timeStyle: 'short' });
+    if (!window.confirm(this._name(w) + ' vom ' + wann + ' (' + this._wert(w) + ') löschen?\nAuch der Eintrag bei der Person wird entfernt.')) return;
+    try { await gpDienst(this._hass, 'blutwert_loeschen', { id: w.id }); this._meldung = 'Gelöscht.'; }
+    catch (e) { this._meldung = 'Fehler: ' + (e.message || e.code || e); }
+    this._laden();
+  }
+  _zeichnen() {
+    if (!this.shadowRoot) this.attachShadow({ mode: 'open' });
+    const self = this;
+    const zeilen = (this._liste || []).map(function (w, i) {
+      const d = new Date(w.zeit), aus = w.kontrolle ? 'Kontrolle, zählt nicht' : w.uhr_falsch ? 'Uhr am Gerät falsch, zählt nicht' : w.wert == null ? 'zählt nicht' : '';
+      const klein = [GP_MAHLZEIT[w.mahlzeit], aus].filter(Boolean).join(', ');
+      return '<tr' + (aus ? ' class="aus"' : '') + '><td>' + d.toLocaleDateString('de-DE', { weekday: 'short', day: '2-digit', month: '2-digit' }) + ' ' + gpUhr(w.zeit) + '</td>'
+        + '<td>' + gpEsc(this._name(w)) + (klein ? '<br><small>' + gpEsc(klein) + '</small>' : '') + '</td><td class="r"><b>' + gpEsc(this._wert(w)) + '</b></td>'
+        + '<td class="r"><button data-i="' + i + '" title="Messung löschen" aria-label="Messung löschen"><ha-icon icon="mdi:delete-outline"></ha-icon></button></td></tr>';
+    }, this).join('');
+    this.shadowRoot.innerHTML = '<style>'
+      + 'table{width:100%;border-collapse:collapse;font-size:14px}th,td{padding:6px 4px;border-bottom:1px solid var(--divider-color);text-align:left}'
+      + 'th{font-weight:500;color:var(--secondary-text-color);font-size:12px}.r{text-align:right}td b{white-space:nowrap}small{color:var(--secondary-text-color)}'
+      + 'button{background:none;border:0;cursor:pointer;color:var(--secondary-text-color);padding:4px;border-radius:50%;min-width:36px;min-height:36px}button:hover{color:var(--error-color);background:var(--secondary-background-color)}'
+      + '.aus td{color:var(--secondary-text-color)}.aus b{font-weight:400;text-decoration:line-through}'
+      + '.note{color:var(--secondary-text-color);font-size:13px;margin:8px 0 0}.box{padding:12px 16px;overflow-x:auto}h2{margin:0 0 8px;font-size:18px;font-weight:400}'
+      + '</style><ha-card><div class="box">' + (this._config.title ? '<h2>' + gpEsc(this._config.title) + '</h2>' : '')
+      + (this._fehler ? '<p class="note">' + gpEsc(this._fehler) + '</p>'
+        : zeilen ? '<table><thead><tr><th>Wann</th><th>Messung</th><th class="r">Wert</th><th></th></tr></thead><tbody>' + zeilen + '</tbody></table>'
+          : '<p class="note">Noch keine Messung vom Gerät.</p>')
+      + (this._meldung ? '<p class="note">' + gpEsc(this._meldung) + '</p>' : '')
+      + '<p class="note">Von Hand eingetragene Werte stehen nur im Verlauf. 🗑 löscht endgültig, auch bei der Person.</p></div></ha-card>';
+    this.shadowRoot.querySelectorAll('button[data-i]').forEach(function (b) {
+      b.addEventListener('click', function () { self._loeschen(self._liste[Number(b.dataset.i)]); });
+    });
+  }
+}
+gpDefinieren('gesundheit-blutwerte-card', GesundheitBlutwerteCard);
+
 window.customCards = window.customCards || [];
 window.customCards.push({ type: 'gesundheit-faellig-card', name: 'Gesundheit: Jetzt fällig', description: 'Fällige Medikamente einnehmen, verschieben, pausieren; Verpasstes nachtragen' });
 window.customCards.push({ type: 'gesundheit-koerper-card', name: 'Gesundheit: Körperkarte', description: 'Gesundheits-Dashboard mit Körperkarte, Medikation und Vitalwerten; Regionen mit einstellbaren Aktionen' });
 window.customCards.push({ type: 'gesundheit-statistik-card', name: 'Gesundheit: Statistik', description: 'Langzeitstatistik mit aktuellem Wert, Veränderung, Spanne, farbigen Zonen und Tabelle' });
 window.customCards.push({ type: 'gesundheit-statistik-seite', name: 'Gesundheit: Statistik-Seite', description: 'Alle Verläufe mit gemeinsamem Zeitraum und Bereichsfilter' });
 window.customCards.push({ type: 'gesundheit-wiegungen-card', name: 'Gesundheit: Wiegungen', description: 'Protokoll der Körperwaage mit Löschen einzelner Wiegungen' });
+window.customCards.push({ type: 'gesundheit-blutwerte-card', name: 'Gesundheit: Blutwerte', description: 'Protokoll des Blutmessgeräts mit Löschen einzelner Messungen' });
 console.info('Gesundheit+ ' + GP_VERSION + ' geladen');

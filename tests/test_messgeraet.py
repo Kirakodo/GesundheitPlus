@@ -327,3 +327,21 @@ async def test_diagnose_ohne_werte_und_entfernen(hass: HomeAssistant, hass_stora
     await hass.config_entries.async_remove(fora.entry_id)
     await hass.async_block_till_done()
     assert not [k for k in hass_storage if k.endswith(".messgeraet")]
+
+
+async def test_quellen_und_personenfilter(hass: HomeAssistant, person, hass_ws_client) -> None:
+    """Die Karten finden Werte und Gerät der Person, die Liste zeigt keine fremden Messungen."""
+    hass.config.language = "de"
+    e = await _messgeraet(hass, person)
+    await _lesen(hass, e, Geraet((JETZT, GLUKOSE, 1, 104)))
+    client = await hass_ws_client(hass)
+    await client.send_json_auto_id({"type": "gesundheit_plus/quellen"})
+    p = (await client.receive_json())["result"]["personen"][0]
+    da = p["entitaeten"]
+    assert float(hass.states.get(da["blut_blood_glucose"]).state) == 104
+    assert {"blut_schnitt", "blut_blood_glucose_zeit", "messgeraet_lesen", "messgeraet_status",
+            "messgeraet_gelesen"} <= da.keys()
+    assert "blut_ketone" not in da
+    assert p["koerper_seite"].endswith("-koerper")
+    assert len((await _dienst(hass, "blutwerte", person=person.entry_id))["blutwerte"]) == 1
+    assert (await _dienst(hass, "blutwerte", person="andere"))["blutwerte"] == []

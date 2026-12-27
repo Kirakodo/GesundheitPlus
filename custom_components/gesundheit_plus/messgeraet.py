@@ -74,7 +74,12 @@ def async_setup_messgeraet(hass: HomeAssistant) -> None:
         return [e.runtime_data for e in messgeraete(hass) if e.state is ConfigEntryState.LOADED]
 
     async def blutwerte(call: ServiceCall) -> ServiceResponse:
-        liste = [g.lesbar(d) for g in geladen() for d in g.verlauf if not d.get("geloescht")]
+        person = call.data.get(OPT_PERSON)
+        liste = [
+            g.lesbar(d) for g in geladen()
+            if person is None or g.entry.options.get(OPT_PERSON) == person
+            for d in g.verlauf if not d.get("geloescht")
+        ]
         liste.sort(key=lambda d: d["zeit"], reverse=True)
         return {"blutwerte": liste[: call.data["anzahl"]]}
 
@@ -87,7 +92,10 @@ def async_setup_messgeraet(hass: HomeAssistant) -> None:
 
     hass.services.async_register(
         DOMAIN, "blutwerte", blutwerte,
-        vol.Schema({vol.Optional("anzahl", default=30): vol.All(vol.Coerce(int), vol.Range(min=1, max=MAX_VERLAUF))}),
+        vol.Schema({
+            vol.Optional("anzahl", default=30): vol.All(vol.Coerce(int), vol.Range(min=1, max=MAX_VERLAUF)),
+            vol.Optional(OPT_PERSON): cv.string,
+        }),
         supports_response=SupportsResponse.ONLY,
     )
     hass.services.async_register(

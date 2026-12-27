@@ -376,6 +376,7 @@ wiegung_zuordnen:
 blutwerte:
   fields:
     anzahl: {default: 30, selector: {number: {min: 1, max: 5000, mode: box}}}
+    person: {selector: {config_entry: {integration: gesundheit_plus}}}
 blutwert_loeschen:
   fields:
     id: {required: true, selector: {text: }}

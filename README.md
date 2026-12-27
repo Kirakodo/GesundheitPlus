@@ -79,7 +79,7 @@ Unterstützt wird das **FORA 6 Connect** (GD82). Nötig ist derselbe Bluetooth-E
 3. Das Gerät einschalten oder eine Messung machen. Home Assistant meldet ein neues Blutmessgerät.
 4. Hinzufügen und unter **Konfigurieren** die Person auswählen.
 
-Danach reicht das Messen: Sobald sich das Gerät abschaltet und das Bluetooth-Licht blinkt, holt Home Assistant die neuen Werte. Klappt das nicht, das Gerät einschalten und **Jetzt auslesen** drücken. Kontrollmessungen (QC) zählen nicht. Einzelne Werte entfernt die Aktion **Blutwert löschen**.
+Danach reicht das Messen: Sobald sich das Gerät abschaltet und das Bluetooth-Licht blinkt, holt Home Assistant die neuen Werte. Klappt das nicht, das Gerät einschalten und **Jetzt auslesen** drücken. Kontrollmessungen (QC) zählen nicht. Die Seite **Blutwerte** im Dashboard zeigt alle Werte und die Liste der Messungen, dort löscht 🗑 einzelne. Den Verlauf zeigt **Statistik → Blutwerte**. Die farbigen Zonen beim Blutzucker (70 bis 180 mg/dL) sind der übliche Zielbereich für Menschen mit Diabetes, keine Diagnose.
 
 > [!WARNING]
 > Die Anbindung ist noch nicht mit einem echten Gerät getestet. Vergleiche die ersten Werte jeder Messart mit der Anzeige. Entscheide über Insulin oder andere Medikamente nur nach der Anzeige des Geräts.
