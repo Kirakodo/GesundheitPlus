@@ -23,6 +23,7 @@ Medikamente, Körperwerte, Körperwaage und Schmerz-Tagebuch in einer Integratio
 - **Dosisverlauf**: wann sich eine Dosis geändert hat, Pausen und Absetzen.
 - **Körperwerte**: Gewicht, Bauchumfang, Blutdruck und BMI mit Erinnerung und Trend.
 - **Körperwaage** (Fitdays) direkt über Bluetooth: Gewicht, Körperfett, Wasser, Muskeln, Knochen. Ohne Cloud, ohne Hersteller-App.
+- **Blutmessgerät** (FORA 6 Connect) direkt über Bluetooth: Blutzucker, Keton, Harnsäure, Cholesterin, Hämoglobin, Hämatokrit.
 - **Schmerz-Tagebuch**: Schmerzstärke je Körperregion auf der Körperkarte eintragen.
 - **Mehrere Personen**: Jede Person sieht nur ihre eigenen Seiten, Administratoren sehen alle.
 
@@ -69,6 +70,22 @@ Unterstützt werden Waagen mit der App Fitdays, die über Bluetooth das Protokol
 
 Weicht eine Wiegung stark ab, gilt sie als fremd und zählt nicht.
 
+### Blutmessgerät
+
+Unterstützt wird das **FORA 6 Connect** (GD82). Nötig ist derselbe Bluetooth-Empfänger wie bei der Waage.
+
+1. Am Gerät Datum und Uhrzeit einstellen. Die Zeit jeder Messung kommt vom Gerät.
+2. Die App **iFORA HM** auf dem Handy schließen, sonst belegt sie das Gerät.
+3. Das Gerät einschalten oder eine Messung machen. Home Assistant meldet ein neues Blutmessgerät.
+4. Hinzufügen und unter **Konfigurieren** die Person auswählen.
+
+Danach reicht das Messen: Sobald sich das Gerät abschaltet und das Bluetooth-Licht blinkt, holt Home Assistant die neuen Werte. Klappt das nicht, das Gerät einschalten und **Jetzt auslesen** drücken. Kontrollmessungen (QC) zählen nicht. Einzelne Werte entfernt die Aktion **Blutwert löschen**.
+
+> [!WARNING]
+> Die Anbindung ist noch nicht mit einem echten Gerät getestet. Vergleiche die ersten Werte jeder Messart mit der Anzeige. Entscheide über Insulin oder andere Medikamente nur nach der Anzeige des Geräts.
+
+Blutzucker wird in mg/dL gespeichert. Zeigt dein Gerät mmol/L, kannst du die Einheit beim Sensor umstellen.
+
 ### Update
 
 HACS meldet neue Versionen mit Versionsnummer. Nach dem Herunterladen Home Assistant neu starten, dann den Browser neu laden und die Handy-App einmal ganz schließen. Deine Daten bleiben erhalten.
@@ -103,6 +120,7 @@ Medications, body measurements, body scale and pain diary in one integration for
 - **Dose timeline**: dose changes, breaks and stops.
 - **Measurements**: weight, waist, blood pressure and BMI with reminders and trends.
 - **Body scale** (Fitdays) directly via Bluetooth: weight, body fat, water, muscles, bones. No cloud, no vendor app.
+- **Blood meter** (FORA 6 Connect) directly via Bluetooth: glucose, ketone, uric acid, cholesterol, hemoglobin, hematocrit.
 - **Pain diary**: pain level per body region and day.
 - **Several people**: everyone only sees their own pages, administrators see all.
 
@@ -128,6 +146,13 @@ If the phone app created a second service after a reinstall, enter its name with
 ### Body scale
 
 Supported are scales for the Fitdays app that speak the AC-27 protocol via Bluetooth (service `FFB0`), for example by RUNSTAR, ALPHA, Active Era and Femmto. You need a Bluetooth adapter or ESPHome proxy that can open connections. Close the Fitdays app, step on the scale and add the discovered device. Then choose person, date of birth and sex under **Configure**.
+
+### Blood meter
+
+Supported is the **FORA 6 Connect** (GD82). Set date and time on the meter, close the iFORA HM app, switch the meter on and add the discovered device, then choose the person under **Configure**. After a measurement the meter switches off and transmits; Home Assistant then reads the new values. If that fails, switch the meter on and press **Read now**. Control tests (QC) do not count.
+
+> [!WARNING]
+> Not yet tested with a real meter. Compare the first values of each kind with the display. Base decisions about insulin or other medication only on the display of the meter.
 
 ### Update
 

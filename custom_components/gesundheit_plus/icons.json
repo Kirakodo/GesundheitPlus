@@ -36,6 +36,42 @@
         "state": {
           "on": "mdi:alert"
         }
+      },
+      "blood_glucose_due": {
+        "default": "mdi:bell-check",
+        "state": {
+          "on": "mdi:bell-ring"
+        }
+      },
+      "ketone_due": {
+        "default": "mdi:bell-check",
+        "state": {
+          "on": "mdi:bell-ring"
+        }
+      },
+      "uric_acid_due": {
+        "default": "mdi:bell-check",
+        "state": {
+          "on": "mdi:bell-ring"
+        }
+      },
+      "cholesterol_due": {
+        "default": "mdi:bell-check",
+        "state": {
+          "on": "mdi:bell-ring"
+        }
+      },
+      "hemoglobin_due": {
+        "default": "mdi:bell-check",
+        "state": {
+          "on": "mdi:bell-ring"
+        }
+      },
+      "hematocrit_due": {
+        "default": "mdi:bell-check",
+        "state": {
+          "on": "mdi:bell-ring"
+        }
       }
     },
     "button": {
@@ -68,6 +104,27 @@
       },
       "correct_dose": {
         "default": "mdi:calendar-check"
+      },
+      "blood_glucose_save": {
+        "default": "mdi:content-save"
+      },
+      "ketone_save": {
+        "default": "mdi:content-save"
+      },
+      "uric_acid_save": {
+        "default": "mdi:content-save"
+      },
+      "cholesterol_save": {
+        "default": "mdi:content-save"
+      },
+      "hemoglobin_save": {
+        "default": "mdi:content-save"
+      },
+      "hematocrit_save": {
+        "default": "mdi:content-save"
+      },
+      "messgeraet_lesen": {
+        "default": "mdi:bluetooth-transfer"
       }
     },
     "calendar": {
@@ -266,6 +323,165 @@
       },
       "schmerz": {
         "default": "mdi:emoticon-sick-outline"
+      },
+      "blood_glucose_last": {
+        "default": "mdi:diabetes"
+      },
+      "ketone_last": {
+        "default": "mdi:blood-bag"
+      },
+      "uric_acid_last": {
+        "default": "mdi:blood-bag"
+      },
+      "cholesterol_last": {
+        "default": "mdi:blood-bag"
+      },
+      "hemoglobin_last": {
+        "default": "mdi:blood-bag"
+      },
+      "hematocrit_last": {
+        "default": "mdi:blood-bag"
+      },
+      "blood_glucose_last_measured": {
+        "default": "mdi:clock-check-outline"
+      },
+      "ketone_last_measured": {
+        "default": "mdi:clock-check-outline"
+      },
+      "uric_acid_last_measured": {
+        "default": "mdi:clock-check-outline"
+      },
+      "cholesterol_last_measured": {
+        "default": "mdi:clock-check-outline"
+      },
+      "hemoglobin_last_measured": {
+        "default": "mdi:clock-check-outline"
+      },
+      "hematocrit_last_measured": {
+        "default": "mdi:clock-check-outline"
+      },
+      "blood_glucose_change_7d": {
+        "default": "mdi:delta"
+      },
+      "ketone_change_7d": {
+        "default": "mdi:delta"
+      },
+      "uric_acid_change_7d": {
+        "default": "mdi:delta"
+      },
+      "cholesterol_change_7d": {
+        "default": "mdi:delta"
+      },
+      "hemoglobin_change_7d": {
+        "default": "mdi:delta"
+      },
+      "hematocrit_change_7d": {
+        "default": "mdi:delta"
+      },
+      "blood_glucose_change_30d": {
+        "default": "mdi:delta"
+      },
+      "ketone_change_30d": {
+        "default": "mdi:delta"
+      },
+      "uric_acid_change_30d": {
+        "default": "mdi:delta"
+      },
+      "cholesterol_change_30d": {
+        "default": "mdi:delta"
+      },
+      "hemoglobin_change_30d": {
+        "default": "mdi:delta"
+      },
+      "hematocrit_change_30d": {
+        "default": "mdi:delta"
+      },
+      "blood_glucose_trend": {
+        "default": "mdi:chart-line"
+      },
+      "ketone_trend": {
+        "default": "mdi:chart-line"
+      },
+      "uric_acid_trend": {
+        "default": "mdi:chart-line"
+      },
+      "cholesterol_trend": {
+        "default": "mdi:chart-line"
+      },
+      "hemoglobin_trend": {
+        "default": "mdi:chart-line"
+      },
+      "hematocrit_trend": {
+        "default": "mdi:chart-line"
+      },
+      "blood_glucose_trend_direction": {
+        "default": "mdi:trending-neutral",
+        "state": {
+          "rising": "mdi:trending-up",
+          "falling": "mdi:trending-down"
+        }
+      },
+      "ketone_trend_direction": {
+        "default": "mdi:trending-neutral",
+        "state": {
+          "rising": "mdi:trending-up",
+          "falling": "mdi:trending-down"
+        }
+      },
+      "uric_acid_trend_direction": {
+        "default": "mdi:trending-neutral",
+        "state": {
+          "rising": "mdi:trending-up",
+          "falling": "mdi:trending-down"
+        }
+      },
+      "cholesterol_trend_direction": {
+        "default": "mdi:trending-neutral",
+        "state": {
+          "rising": "mdi:trending-up",
+          "falling": "mdi:trending-down"
+        }
+      },
+      "hemoglobin_trend_direction": {
+        "default": "mdi:trending-neutral",
+        "state": {
+          "rising": "mdi:trending-up",
+          "falling": "mdi:trending-down"
+        }
+      },
+      "hematocrit_trend_direction": {
+        "default": "mdi:trending-neutral",
+        "state": {
+          "rising": "mdi:trending-up",
+          "falling": "mdi:trending-down"
+        }
+      },
+      "blood_glucose_average_7d": {
+        "default": "mdi:chart-bell-curve"
+      },
+      "messgeraet_blood_glucose": {
+        "default": "mdi:diabetes"
+      },
+      "messgeraet_ketone": {
+        "default": "mdi:blood-bag"
+      },
+      "messgeraet_uric_acid": {
+        "default": "mdi:blood-bag"
+      },
+      "messgeraet_cholesterol": {
+        "default": "mdi:blood-bag"
+      },
+      "messgeraet_hemoglobin": {
+        "default": "mdi:blood-bag"
+      },
+      "messgeraet_hematocrit": {
+        "default": "mdi:blood-bag"
+      },
+      "messgeraet_gelesen": {
+        "default": "mdi:clock-check-outline"
+      },
+      "messgeraet_status": {
+        "default": "mdi:bluetooth"
       }
     },
     "switch": {
@@ -307,6 +523,60 @@
         "state": {
           "off": "mdi:cellphone-off"
         }
+      },
+      "blood_glucose_reminder": {
+        "default": "mdi:bell",
+        "state": {
+          "off": "mdi:bell-off"
+        }
+      },
+      "ketone_reminder": {
+        "default": "mdi:bell",
+        "state": {
+          "off": "mdi:bell-off"
+        }
+      },
+      "uric_acid_reminder": {
+        "default": "mdi:bell",
+        "state": {
+          "off": "mdi:bell-off"
+        }
+      },
+      "cholesterol_reminder": {
+        "default": "mdi:bell",
+        "state": {
+          "off": "mdi:bell-off"
+        }
+      },
+      "hemoglobin_reminder": {
+        "default": "mdi:bell",
+        "state": {
+          "off": "mdi:bell-off"
+        }
+      },
+      "hematocrit_reminder": {
+        "default": "mdi:bell",
+        "state": {
+          "off": "mdi:bell-off"
+        }
+      },
+      "track_blood_glucose": {
+        "default": "mdi:diabetes"
+      },
+      "track_ketone": {
+        "default": "mdi:blood-bag"
+      },
+      "track_uric_acid": {
+        "default": "mdi:blood-bag"
+      },
+      "track_cholesterol": {
+        "default": "mdi:blood-bag"
+      },
+      "track_hemoglobin": {
+        "default": "mdi:blood-bag"
+      },
+      "track_hematocrit": {
+        "default": "mdi:blood-bag"
       }
     },
     "text": {
@@ -345,6 +615,24 @@
       },
       "new_on_demand_dosage": {
         "default": "mdi:scale-balance"
+      },
+      "blood_glucose_reminder_weekdays": {
+        "default": "mdi:calendar-week"
+      },
+      "ketone_reminder_weekdays": {
+        "default": "mdi:calendar-week"
+      },
+      "uric_acid_reminder_weekdays": {
+        "default": "mdi:calendar-week"
+      },
+      "cholesterol_reminder_weekdays": {
+        "default": "mdi:calendar-week"
+      },
+      "hemoglobin_reminder_weekdays": {
+        "default": "mdi:calendar-week"
+      },
+      "hematocrit_reminder_weekdays": {
+        "default": "mdi:calendar-week"
       }
     },
     "number": {
@@ -377,6 +665,24 @@
       },
       "cfg_max_per_day": {
         "default": "mdi:alert-circle-outline"
+      },
+      "blood_glucose_input": {
+        "default": "mdi:diabetes"
+      },
+      "ketone_input": {
+        "default": "mdi:blood-bag"
+      },
+      "uric_acid_input": {
+        "default": "mdi:blood-bag"
+      },
+      "cholesterol_input": {
+        "default": "mdi:blood-bag"
+      },
+      "hemoglobin_input": {
+        "default": "mdi:blood-bag"
+      },
+      "hematocrit_input": {
+        "default": "mdi:blood-bag"
       }
     },
     "time": {
@@ -387,6 +693,24 @@
         "default": "mdi:clock-outline"
       },
       "blood_pressure_reminder_time": {
+        "default": "mdi:clock-outline"
+      },
+      "blood_glucose_reminder_time": {
+        "default": "mdi:clock-outline"
+      },
+      "ketone_reminder_time": {
+        "default": "mdi:clock-outline"
+      },
+      "uric_acid_reminder_time": {
+        "default": "mdi:clock-outline"
+      },
+      "cholesterol_reminder_time": {
+        "default": "mdi:clock-outline"
+      },
+      "hemoglobin_reminder_time": {
+        "default": "mdi:clock-outline"
+      },
+      "hematocrit_reminder_time": {
         "default": "mdi:clock-outline"
       }
     },
@@ -453,6 +777,12 @@
     },
     "wiegung_zuordnen": {
       "service": "mdi:account-switch"
+    },
+    "blutwerte": {
+      "service": "mdi:blood-bag"
+    },
+    "blutwert_loeschen": {
+      "service": "mdi:delete"
     }
   }
 }

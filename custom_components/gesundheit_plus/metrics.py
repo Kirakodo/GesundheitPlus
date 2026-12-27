@@ -16,7 +16,7 @@ from dataclasses import dataclass
 
 from homeassistant.components.number import NumberDeviceClass
 from homeassistant.components.sensor import SensorDeviceClass
-from homeassistant.const import UnitOfLength, UnitOfMass, UnitOfPressure
+from homeassistant.const import PERCENTAGE, UnitOfBloodGlucoseConcentration, UnitOfLength, UnitOfMass, UnitOfPressure
 
 
 @dataclass(frozen=True, slots=True, kw_only=True)
@@ -49,6 +49,8 @@ class MetricType:
     default_weekdays: tuple[int, ...]
     # Tracked right away for new persons
     default: bool = True
+    # Reminder switched on when tracking starts
+    reminder: bool = True
 
     @property
     def single(self) -> bool:
@@ -141,15 +143,86 @@ BLOOD_PRESSURE = MetricType(
     default=False,
 )
 
-METRICS: dict[str, MetricType] = {m.key: m for m in (WEIGHT, WAIST, BLOOD_PRESSURE)}
+
+def _blood(
+    key: str,
+    unit: str,
+    limits: tuple[float, float],
+    step: float,
+    trend_threshold: float,
+    *,
+    average: bool = False,
+    sensor_device_class: SensorDeviceClass | None = None,
+    number_device_class: NumberDeviceClass | None = None,
+) -> MetricType:
+    """A blood value; usually read from the meter (messgeraet.py), so no reminder by default."""
+    field = ValueField(
+        key=key,
+        unit=unit,
+        sensor_device_class=sensor_device_class,
+        number_device_class=number_device_class,
+        min_value=limits[0],
+        max_value=limits[1],
+        step=step,
+        decimals=0 if step == 1 else 1,
+        trend_threshold=trend_threshold,
+        average=average,
+    )
+    return MetricType(
+        key=key, fields=(field,), default_weekdays=(0, 1, 2, 3, 4, 5, 6), default=False, reminder=False
+    )
+
+
+BLOOD_GLUCOSE = _blood(
+    "blood_glucose",
+    UnitOfBloodGlucoseConcentration.MILLIGRAMS_PER_DECILITER,
+    (10, 600),
+    1,
+    5,
+    average=True,
+    sensor_device_class=SensorDeviceClass.BLOOD_GLUCOSE_CONCENTRATION,
+    number_device_class=NumberDeviceClass.BLOOD_GLUCOSE_CONCENTRATION,
+)
+KETONE = _blood("ketone", "mmol/L", (0, 10), 0.1, 0.2)
+URIC_ACID = _blood("uric_acid", "mg/dL", (1, 30), 0.1, 0.3)
+CHOLESTEROL = _blood("cholesterol", "mg/dL", (50, 600), 1, 5)
+HEMOGLOBIN = _blood("hemoglobin", "g/dL", (1, 30), 0.1, 0.3)
+HEMATOCRIT = _blood("hematocrit", PERCENTAGE, (5, 80), 1, 1)
+BLOOD_VALUES = (BLOOD_GLUCOSE, KETONE, URIC_ACID, CHOLESTEROL, HEMOGLOBIN, HEMATOCRIT)
+
+METRICS: dict[str, MetricType] = {m.key: m for m in (WEIGHT, WAIST, BLOOD_PRESSURE, *BLOOD_VALUES)}
 FIELDS: dict[str, ValueField] = {f.key: f for m in METRICS.values() for f in m.fields}
 # Field key -> measurement type key
 FIELD_METRIC: dict[str, str] = {f.key: m.key for m in METRICS.values() for f in m.fields}
 
+_BLOOD_TITLES = {
+    "de": {
+        "blood_glucose": "Blutzucker",
+        "ketone": "Keton",
+        "uric_acid": "Harnsäure",
+        "cholesterol": "Cholesterin",
+        "hemoglobin": "Hämoglobin",
+        "hematocrit": "Hämatokrit",
+    },
+    "en": {
+        "blood_glucose": "Blood glucose",
+        "ketone": "Ketone",
+        "uric_acid": "Uric acid",
+        "cholesterol": "Cholesterol",
+        "hemoglobin": "Hemoglobin",
+        "hematocrit": "Hematocrit",
+    },
+}
+
 # Names used for subentry titles (entity names come from strings.json)
 TITLES: dict[str, dict[str, str]] = {
-    "de": {"weight": "Gewicht", "waist": "Bauchumfang", "blood_pressure": "Blutdruck"},
-    "en": {"weight": "Weight", "waist": "Waist circumference", "blood_pressure": "Blood pressure"},
+    "de": {"weight": "Gewicht", "waist": "Bauchumfang", "blood_pressure": "Blutdruck", **_BLOOD_TITLES["de"]},
+    "en": {
+        "weight": "Weight",
+        "waist": "Waist circumference",
+        "blood_pressure": "Blood pressure",
+        **_BLOOD_TITLES["en"],
+    },
 }
 
 
@@ -166,6 +239,7 @@ FIELD_TITLES: dict[str, dict[str, str]] = {
         "systolic": "Oberer Wert (systolisch)",
         "diastolic": "Unterer Wert (diastolisch)",
         "pulse": "Puls",
+        **_BLOOD_TITLES["de"],
     },
     "en": {
         "weight": "Weight",
@@ -173,6 +247,7 @@ FIELD_TITLES: dict[str, dict[str, str]] = {
         "systolic": "Systolic",
         "diastolic": "Diastolic",
         "pulse": "Pulse",
+        **_BLOOD_TITLES["en"],
     },
 }
 

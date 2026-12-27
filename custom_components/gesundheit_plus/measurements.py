@@ -37,6 +37,8 @@ class Measurement:
     value: float
     measured_at: datetime  # UTC
     source: str
+    # Blood glucose from the meter: "fasting" or "after_meal"
+    context: str | None = None
 
     def as_dict(self) -> dict[str, Any]:
         """Serialize."""
@@ -46,6 +48,7 @@ class Measurement:
             "value": self.value,
             "measured_at": self.measured_at.isoformat(),
             "source": self.source,
+            **({"context": self.context} if self.context else {}),
         }
 
     @classmethod
@@ -60,6 +63,7 @@ class Measurement:
             value=float(raw["value"]),
             measured_at=dt_util.as_utc(measured_at),
             source=str(raw.get("source") or ""),
+            context=raw.get("context"),
         )
 
 
@@ -133,7 +137,9 @@ class MeasurementStore:
 
     # ------------------------------------------------------------------ access
 
-    def add(self, metric: str, value: float, measured_at: datetime, source: str) -> Measurement:
+    def add(
+        self, metric: str, value: float, measured_at: datetime, source: str, context: str | None = None
+    ) -> Measurement:
         """Store a new measurement."""
         measurement = Measurement(
             id=ulid_util.ulid_now(),
@@ -141,6 +147,7 @@ class MeasurementStore:
             value=value,
             measured_at=dt_util.as_utc(measured_at),
             source=source,
+            context=context,
         )
         self._measurements.append(measurement)
         self._measurements.sort(key=lambda m: m.measured_at)

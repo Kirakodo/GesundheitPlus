@@ -4,6 +4,7 @@ from __future__ import annotations
 
 from typing import Any
 
+from homeassistant.components.bluetooth import BluetoothServiceInfoBleak
 from homeassistant.config_entries import (
     ConfigEntry,
     ConfigFlowResult,
@@ -85,9 +86,10 @@ from .const import (
     SUBENTRY_MEDICATION,
     SUBENTRY_ON_DEMAND,
 )
+from .messgeraet_flow import MessgeraetOptionen, MessgeraetSchritte, erkannt as messgeraet_erkannt
 from .metrics import METRICS, metric_title
 from .notifier import UNSUPPORTED_NOTIFY_SERVICES
-from .personen import ist_waage
+from .personen import ist_geraet, ist_messgeraet, ist_waage
 from .validation import (
     MAX_DAYS_PER_MONTH,
     MAX_PER_DAY,
@@ -201,14 +203,20 @@ def default_measurements(language: str) -> list[ConfigSubentryData]:
     ]
 
 
-class GesundheitPlusConfigFlow(WaageSchritte, domain=DOMAIN):
+class GesundheitPlusConfigFlow(WaageSchritte, MessgeraetSchritte, domain=DOMAIN):
     """Create one config entry per person."""
 
     VERSION = 1
 
     async def async_step_user(self, user_input: dict[str, Any] | None = None) -> ConfigFlowResult:
-        """A person or a body scale."""
-        return self.async_show_menu(step_id="user", menu_options=["person", "waage"])
+        """A person, a body scale or a blood meter."""
+        return self.async_show_menu(step_id="user", menu_options=["person", "waage", "messgeraet"])
+
+    async def async_step_bluetooth(self, discovery_info: BluetoothServiceInfoBleak) -> ConfigFlowResult:
+        """A device was discovered: scale or blood meter."""
+        if messgeraet_erkannt(discovery_info):
+            return await self._messgeraet_gefunden(discovery_info)
+        return await super().async_step_bluetooth(discovery_info)
 
     async def async_step_person(
         self, user_input: dict[str, Any] | None = None
@@ -250,6 +258,8 @@ class GesundheitPlusConfigFlow(WaageSchritte, domain=DOMAIN):
         entry = self._get_reconfigure_entry()
         if ist_waage(entry):
             return self.async_abort(reason="waage_optionen")
+        if ist_messgeraet(entry):
+            return self.async_abort(reason="messgeraet_optionen")
         errors: dict[str, str] = {}
         if user_input is not None:
             data = _clean_person(user_input)
@@ -273,6 +283,8 @@ class GesundheitPlusConfigFlow(WaageSchritte, domain=DOMAIN):
         """Reminder behaviour, or the profile of a scale."""
         if ist_waage(config_entry):
             return WaageOptionen()
+        if ist_messgeraet(config_entry):
+            return MessgeraetOptionen()
         return GesundheitPlusOptionsFlow()
 
     @classmethod
@@ -281,7 +293,7 @@ class GesundheitPlusConfigFlow(WaageSchritte, domain=DOMAIN):
         cls, config_entry: ConfigEntry
     ) -> dict[str, type[ConfigSubentryFlow]]:
         """Medications, on-demand medications and measurements are subentries of a person."""
-        if ist_waage(config_entry):
+        if ist_geraet(config_entry):
             return {}
         return {
             SUBENTRY_MEDICATION: MedicationSubentryFlow,

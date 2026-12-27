@@ -121,7 +121,7 @@ async def start_person_flow(hass: HomeAssistant) -> dict[str, Any]:
     """Open "Add integration" and choose "Person"."""
     result = await hass.config_entries.flow.async_init(DOMAIN, context={"source": "user"})
     assert result["type"] is FlowResultType.MENU
-    assert result["menu_options"] == ["person", "waage"]
+    assert result["menu_options"] == ["person", "waage", "messgeraet"]
     result = await hass.config_entries.flow.async_configure(result["flow_id"], {"next_step_id": "person"})
     assert result["type"] is FlowResultType.FORM
     return result

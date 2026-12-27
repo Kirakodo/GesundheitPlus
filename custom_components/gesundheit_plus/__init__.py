@@ -1,8 +1,8 @@
 """Gesundheit+: Medikamente, Erinnerungen, Dosisverlauf und Körperwerte.
 
 Eigene Fassung auf Grundlage von "Health Tracker" (pill_reminder 1.1.0, github.com/grexha/pill-reminder).
-Zusätzlich: Dosisverlauf (verlauf.py), Körperwaage (waage.py), Schmerz-Tagebuch (schmerz.py),
-Schalter für Handy-Nachrichten (app_schalter.py) und eigene Karten (karten.py).
+Zusätzlich: Dosisverlauf (verlauf.py), Körperwaage (waage.py), Blutmessgerät (messgeraet.py),
+Schmerz-Tagebuch (schmerz.py), Schalter für Handy-Nachrichten (app_schalter.py) und eigene Karten (karten.py).
 """
 
 from __future__ import annotations
@@ -26,7 +26,13 @@ from .history import DoseHistory
 from .intakes import IntakeStore
 from .karten import async_setup_karten
 from .measurements import MeasurementStore
-from .personen import ist_waage, personen
+from .messgeraet import (
+    PLATTFORMEN as MESSGERAET_PLATTFORMEN,
+    Messgeraet,
+    async_setup_messgeraet,
+    speicher as messgeraet_speicher,
+)
+from .personen import ist_messgeraet, ist_waage, personen
 from .scheduler import ReminderManager
 from .schmerz import async_setup_schmerz, speicher as schmerz_speicher
 from .services import async_setup_services
@@ -81,15 +87,18 @@ async def async_setup(hass: HomeAssistant, config: ConfigType) -> bool:
     async_setup_einstellungen(hass)
     async_setup_schmerz(hass)
     async_setup_waage(hass)
+    async_setup_messgeraet(hass)
     async_setup_dashboard(hass)
     await async_setup_karten(hass)
     return True
 
 
 async def async_setup_entry(hass: HomeAssistant, entry: GesundheitPlusConfigEntry) -> bool:
-    """Set up one person or one scale."""
+    """Set up one person, one scale or one blood meter."""
     if ist_waage(entry):
-        return await _waage_starten(hass, entry)
+        return await _geraet_starten(hass, entry, Waage(hass, entry), WAAGE_PLATTFORMEN)
+    if ist_messgeraet(entry):
+        return await _geraet_starten(hass, entry, Messgeraet(hass, entry), MESSGERAET_PLATTFORMEN)
     manager = ReminderManager(hass, entry)
     if manager.schmerz:
         await manager.schmerz.laden()
@@ -116,17 +125,18 @@ async def async_setup_entry(hass: HomeAssistant, entry: GesundheitPlusConfigEntr
     return True
 
 
-async def _waage_starten(hass: HomeAssistant, entry: ConfigEntry[Waage]) -> bool:
-    waage = Waage(hass, entry)
-    await waage.laden()
-    entry.runtime_data = waage
-    await hass.config_entries.async_forward_entry_setups(entry, WAAGE_PLATTFORMEN)
-    waage.starten()
-    entry.async_on_unload(entry.add_update_listener(_waage_neu_laden))
+async def _geraet_starten(
+    hass: HomeAssistant, entry: ConfigEntry, geraet: Waage | Messgeraet, plattformen: list[Platform]
+) -> bool:
+    await geraet.laden()
+    entry.runtime_data = geraet
+    await hass.config_entries.async_forward_entry_setups(entry, plattformen)
+    geraet.starten()
+    entry.async_on_unload(entry.add_update_listener(_geraet_neu_laden))
     return True
 
 
-async def _waage_neu_laden(hass: HomeAssistant, entry: ConfigEntry[Waage]) -> None:
+async def _geraet_neu_laden(hass: HomeAssistant, entry: ConfigEntry) -> None:
     await hass.config_entries.async_reload(entry.entry_id)
 
 
@@ -154,6 +164,9 @@ async def async_unload_entry(hass: HomeAssistant, entry: GesundheitPlusConfigEnt
     if ist_waage(entry):
         entry.runtime_data.stoppen()
         return await hass.config_entries.async_unload_platforms(entry, WAAGE_PLATTFORMEN)
+    if ist_messgeraet(entry):
+        entry.runtime_data.stoppen()
+        return await hass.config_entries.async_unload_platforms(entry, MESSGERAET_PLATTFORMEN)
     unloaded = await hass.config_entries.async_unload_platforms(entry, PLATFORMS)
     if unloaded:
         await entry.runtime_data.async_stop()
@@ -166,6 +179,9 @@ async def async_remove_entry(hass: HomeAssistant, entry: GesundheitPlusConfigEnt
     """Delete stored doses, measurements and intakes when a person is removed."""
     if ist_waage(entry):
         await waage_speicher(hass, entry.entry_id).async_remove()
+        return
+    if ist_messgeraet(entry):
+        await messgeraet_speicher(hass, entry.entry_id).async_remove()
         return
     await schmerz_speicher(hass, entry.entry_id).async_remove()
     await DoseHistory(hass, entry.entry_id).async_remove()

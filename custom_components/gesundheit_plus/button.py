@@ -9,9 +9,10 @@ from homeassistant.exceptions import ServiceValidationError
 from homeassistant.helpers.entity_platform import AddConfigEntryEntitiesCallback
 from homeassistant.util import dt as dt_util
 
-from . import GesundheitPlusConfigEntry
+from . import GesundheitPlusConfigEntry, messgeraet_entitaeten
 from .const import DOMAIN, SOURCE_BUTTON, SOURCE_DASHBOARD
 from .entity import MeasurementEntity, MedicationEntity, OnDemandEntity, PersonEntity
+from .personen import ist_messgeraet
 
 PARALLEL_UPDATES = 0
 
@@ -22,6 +23,9 @@ async def async_setup_entry(
     async_add_entities: AddConfigEntryEntitiesCallback,
 ) -> None:
     """Set up buttons."""
+    if ist_messgeraet(entry):
+        async_add_entities(messgeraet_entitaeten.knoepfe(entry.runtime_data))
+        return
     manager = entry.runtime_data
     async_add_entities([AddMedicationButton(manager, "add_medication")])
     for med in manager.medications.values():

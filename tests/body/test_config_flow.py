@@ -16,6 +16,7 @@ from custom_components.gesundheit_plus.const import (
     DOMAIN,
     SUBENTRY_MEASUREMENT,
 )
+from custom_components.gesundheit_plus.metrics import BLOOD_VALUES
 
 from ..conftest import start_person_flow
 from .conftest import SUB_WAIST, SUB_WEIGHT, make_entry, metric_subentry, setup
@@ -144,7 +145,6 @@ async def test_subentry_add_and_edit(hass: HomeAssistant, berlin, phone_calls) -
     assert hass.states.get("number.anna_waist_enter") is not None
     assert hass.states.get("time.anna_waist_reminder_time").state == "08:15:00"
 
-    # Blood pressure is the last one; then all types are tracked → abort
     result = await hass.config_entries.subentries.async_init(
         (entry.entry_id, SUBENTRY_MEASUREMENT), context={"source": config_entries.SOURCE_USER}
     )
@@ -155,6 +155,18 @@ async def test_subentry_add_and_edit(hass: HomeAssistant, berlin, phone_calls) -
     await hass.async_block_till_done()
     assert result["type"] is FlowResultType.CREATE_ENTRY
     assert hass.states.get("number.anna_blood_pressure_systolic") is not None
+
+    # Track the blood values too; then all types are tracked → abort
+    for metric in BLOOD_VALUES:
+        result = await hass.config_entries.subentries.async_init(
+            (entry.entry_id, SUBENTRY_MEASUREMENT), context={"source": config_entries.SOURCE_USER}
+        )
+        result = await hass.config_entries.subentries.async_configure(
+            result["flow_id"],
+            {"metric": metric.key, "reminder_enabled": False, "reminder_time": "08:00"},
+        )
+        await hass.async_block_till_done()
+        assert result["type"] is FlowResultType.CREATE_ENTRY
     result = await hass.config_entries.subentries.async_init(
         (entry.entry_id, SUBENTRY_MEASUREMENT), context={"source": config_entries.SOURCE_USER}
     )

@@ -27,7 +27,7 @@ from .const import (
     CONF_PERSON_NAME,
     CONF_USER_ID,
 )
-from .personen import ist_waage
+from .personen import ist_messgeraet, ist_waage
 from .scheduler import ReminderManager
 
 TO_REDACT = {
@@ -63,6 +63,19 @@ async def async_get_config_entry_diagnostics(
             "fremd": sum(bool(d.get("fremd")) for d in w.verlauf),
             "profil_vollstaendig": w.profil() is not None,
             "aufgewacht": len(w.aufgewacht),
+        }
+    if ist_messgeraet(entry):
+        g = entry.runtime_data
+        return {
+            "entry": async_redact_data(entry.as_dict(), TO_REDACT),
+            "status": g.status,
+            "fehler": g.fehler,
+            "modell": g.modell,
+            "eintraege_im_geraet": g.anzahl,
+            "eintraege": len(g.verlauf),
+            "uhr_falsch": g.uhr_falsch,
+            "komplett": g.komplett,
+            "aufgewacht": len(g.aufgewacht),
         }
     manager = entry.runtime_data
     now = dt_util.utcnow()

@@ -10,6 +10,10 @@
     {
       "manufacturer_id": 10156,
       "connectable": true
+    },
+    {
+      "local_name": "FORA 6*",
+      "connectable": true
     }
   ],
   "codeowners": [
@@ -26,5 +30,5 @@
   "iot_class": "local_push",
   "issue_tracker": "https://github.com/Kirakodo/GesundheitPlus/issues",
   "requirements": [],
-  "version": "3.0.1"
+  "version": "3.1.0"
 }

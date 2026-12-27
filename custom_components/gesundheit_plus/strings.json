@@ -6,7 +6,8 @@
         "description": "What do you want to set up? Medication, measurements and the pain diary belong to a person, the scale is an entry of its own.",
         "menu_options": {
           "person": "Person",
-          "waage": "Body scale (Fitdays, Bluetooth)"
+          "waage": "Body scale (Fitdays, Bluetooth)",
+          "messgeraet": "Blood meter (FORA 6 Connect, Bluetooth)"
         }
       },
       "reconfigure": {
@@ -48,6 +49,17 @@
       "waage_bestaetigen": {
         "title": "Scale found",
         "description": "Set up the Fitdays scale {adresse}?"
+      },
+      "messgeraet": {
+        "title": "Choose the blood meter",
+        "description": "Switch the meter on so that it transmits, then select it.",
+        "data": {
+          "address": "Bluetooth address"
+        }
+      },
+      "messgeraet_bestaetigen": {
+        "title": "Blood meter found",
+        "description": "Set up FORA 6 Connect {adresse}?"
       }
     },
     "error": {
@@ -57,7 +69,8 @@
       "already_configured": "This person or scale is already set up.",
       "reconfigure_successful": "Saved.",
       "not_supported": "Not a supported device.",
-      "waage_optionen": "Use \"Configure\" to change the scale."
+      "waage_optionen": "Use \"Configure\" to change the scale.",
+      "messgeraet_optionen": "Use \"Configure\" to change the blood meter."
     },
     "flow_title": "{name}"
   },
@@ -102,6 +115,15 @@
         "data_description": {
           "person": "Every own weighing is stored as weight of this person.",
           "fremd_ab_kg": "A weighing that differs more from your last one does not count and can be assigned later."
+        }
+      },
+      "messgeraet": {
+        "title": "Blood meter",
+        "data": {
+          "person": "Store values for"
+        },
+        "data_description": {
+          "person": "Every reading is stored for this person. Control tests (QC) do not count."
         }
       }
     },
@@ -268,7 +290,13 @@
       "options": {
         "weight": "Weight",
         "waist": "Waist circumference",
-        "blood_pressure": "Blood pressure"
+        "blood_pressure": "Blood pressure",
+        "blood_glucose": "Blood glucose",
+        "ketone": "Ketone",
+        "uric_acid": "Uric acid",
+        "cholesterol": "Cholesterol",
+        "hemoglobin": "Hemoglobin",
+        "hematocrit": "Hematocrit"
       }
     }
   },
@@ -291,6 +319,24 @@
       },
       "limit_reached": {
         "name": "Limit reached"
+      },
+      "blood_glucose_due": {
+        "name": "Due"
+      },
+      "ketone_due": {
+        "name": "Due"
+      },
+      "uric_acid_due": {
+        "name": "Due"
+      },
+      "cholesterol_due": {
+        "name": "Due"
+      },
+      "hemoglobin_due": {
+        "name": "Due"
+      },
+      "hematocrit_due": {
+        "name": "Due"
       }
     },
     "button": {
@@ -323,6 +369,27 @@
       },
       "correct_dose": {
         "name": "Log missed dose"
+      },
+      "blood_glucose_save": {
+        "name": "Save"
+      },
+      "ketone_save": {
+        "name": "Save"
+      },
+      "uric_acid_save": {
+        "name": "Save"
+      },
+      "cholesterol_save": {
+        "name": "Save"
+      },
+      "hemoglobin_save": {
+        "name": "Save"
+      },
+      "hematocrit_save": {
+        "name": "Save"
+      },
+      "messgeraet_lesen": {
+        "name": "Read now"
       }
     },
     "calendar": {
@@ -590,6 +657,166 @@
       },
       "waage_status": {
         "name": "Status"
+      },
+      "blood_glucose_last_measured": {
+        "name": "Measured"
+      },
+      "ketone_last_measured": {
+        "name": "Measured"
+      },
+      "uric_acid_last_measured": {
+        "name": "Measured"
+      },
+      "cholesterol_last_measured": {
+        "name": "Measured"
+      },
+      "hemoglobin_last_measured": {
+        "name": "Measured"
+      },
+      "hematocrit_last_measured": {
+        "name": "Measured"
+      },
+      "blood_glucose_change_7d": {
+        "name": "Change 7 days"
+      },
+      "ketone_change_7d": {
+        "name": "Change 7 days"
+      },
+      "uric_acid_change_7d": {
+        "name": "Change 7 days"
+      },
+      "cholesterol_change_7d": {
+        "name": "Change 7 days"
+      },
+      "hemoglobin_change_7d": {
+        "name": "Change 7 days"
+      },
+      "hematocrit_change_7d": {
+        "name": "Change 7 days"
+      },
+      "blood_glucose_change_30d": {
+        "name": "Change 30 days"
+      },
+      "ketone_change_30d": {
+        "name": "Change 30 days"
+      },
+      "uric_acid_change_30d": {
+        "name": "Change 30 days"
+      },
+      "cholesterol_change_30d": {
+        "name": "Change 30 days"
+      },
+      "hemoglobin_change_30d": {
+        "name": "Change 30 days"
+      },
+      "hematocrit_change_30d": {
+        "name": "Change 30 days"
+      },
+      "blood_glucose_trend": {
+        "name": "Trend",
+        "unit_of_measurement": "mg/dL/week"
+      },
+      "ketone_trend": {
+        "name": "Trend",
+        "unit_of_measurement": "mmol/L/week"
+      },
+      "uric_acid_trend": {
+        "name": "Trend",
+        "unit_of_measurement": "mg/dL/week"
+      },
+      "cholesterol_trend": {
+        "name": "Trend",
+        "unit_of_measurement": "mg/dL/week"
+      },
+      "hemoglobin_trend": {
+        "name": "Trend",
+        "unit_of_measurement": "g/dL/week"
+      },
+      "hematocrit_trend": {
+        "name": "Trend",
+        "unit_of_measurement": "%/week"
+      },
+      "blood_glucose_trend_direction": {
+        "name": "Trend direction",
+        "state": {
+          "rising": "Rising",
+          "falling": "Falling",
+          "stable": "Stable"
+        }
+      },
+      "ketone_trend_direction": {
+        "name": "Trend direction",
+        "state": {
+          "rising": "Rising",
+          "falling": "Falling",
+          "stable": "Stable"
+        }
+      },
+      "uric_acid_trend_direction": {
+        "name": "Trend direction",
+        "state": {
+          "rising": "Rising",
+          "falling": "Falling",
+          "stable": "Stable"
+        }
+      },
+      "cholesterol_trend_direction": {
+        "name": "Trend direction",
+        "state": {
+          "rising": "Rising",
+          "falling": "Falling",
+          "stable": "Stable"
+        }
+      },
+      "hemoglobin_trend_direction": {
+        "name": "Trend direction",
+        "state": {
+          "rising": "Rising",
+          "falling": "Falling",
+          "stable": "Stable"
+        }
+      },
+      "hematocrit_trend_direction": {
+        "name": "Trend direction",
+        "state": {
+          "rising": "Rising",
+          "falling": "Falling",
+          "stable": "Stable"
+        }
+      },
+      "blood_glucose_average_7d": {
+        "name": "7-day average"
+      },
+      "messgeraet_blood_glucose": {
+        "name": "Blood glucose"
+      },
+      "messgeraet_ketone": {
+        "name": "Ketone"
+      },
+      "messgeraet_uric_acid": {
+        "name": "Uric acid"
+      },
+      "messgeraet_cholesterol": {
+        "name": "Cholesterol"
+      },
+      "messgeraet_hemoglobin": {
+        "name": "Hemoglobin"
+      },
+      "messgeraet_hematocrit": {
+        "name": "Hematocrit"
+      },
+      "messgeraet_gelesen": {
+        "name": "Last read"
+      },
+      "messgeraet_status": {
+        "name": "Status",
+        "state": {
+          "bereit": "Ready",
+          "verbinde": "Connecting",
+          "liest": "Reading",
+          "fehler": "Error",
+          "uhr_falsch": "Clock on the meter is wrong"
+        }
       }
     },
     "switch": {
@@ -616,6 +843,42 @@
       },
       "app_nachrichten": {
         "name": "App messages"
+      },
+      "blood_glucose_reminder": {
+        "name": "Reminder"
+      },
+      "ketone_reminder": {
+        "name": "Reminder"
+      },
+      "uric_acid_reminder": {
+        "name": "Reminder"
+      },
+      "cholesterol_reminder": {
+        "name": "Reminder"
+      },
+      "hemoglobin_reminder": {
+        "name": "Reminder"
+      },
+      "hematocrit_reminder": {
+        "name": "Reminder"
+      },
+      "track_blood_glucose": {
+        "name": "Track blood glucose"
+      },
+      "track_ketone": {
+        "name": "Track ketone"
+      },
+      "track_uric_acid": {
+        "name": "Track uric acid"
+      },
+      "track_cholesterol": {
+        "name": "Track cholesterol"
+      },
+      "track_hemoglobin": {
+        "name": "Track hemoglobin"
+      },
+      "track_hematocrit": {
+        "name": "Track hematocrit"
       }
     },
     "text": {
@@ -654,6 +917,24 @@
       },
       "new_on_demand_dosage": {
         "name": "New on-demand medication: dosage"
+      },
+      "blood_glucose_reminder_weekdays": {
+        "name": "Reminder weekdays"
+      },
+      "ketone_reminder_weekdays": {
+        "name": "Reminder weekdays"
+      },
+      "uric_acid_reminder_weekdays": {
+        "name": "Reminder weekdays"
+      },
+      "cholesterol_reminder_weekdays": {
+        "name": "Reminder weekdays"
+      },
+      "hemoglobin_reminder_weekdays": {
+        "name": "Reminder weekdays"
+      },
+      "hematocrit_reminder_weekdays": {
+        "name": "Reminder weekdays"
       }
     },
     "number": {
@@ -686,6 +967,24 @@
       },
       "cfg_max_per_day": {
         "name": "Limit intakes per day"
+      },
+      "blood_glucose_input": {
+        "name": "Enter"
+      },
+      "ketone_input": {
+        "name": "Enter"
+      },
+      "uric_acid_input": {
+        "name": "Enter"
+      },
+      "cholesterol_input": {
+        "name": "Enter"
+      },
+      "hemoglobin_input": {
+        "name": "Enter"
+      },
+      "hematocrit_input": {
+        "name": "Enter"
       }
     },
     "time": {
@@ -696,6 +995,24 @@
         "name": "Reminder time"
       },
       "blood_pressure_reminder_time": {
+        "name": "Reminder time"
+      },
+      "blood_glucose_reminder_time": {
+        "name": "Reminder time"
+      },
+      "ketone_reminder_time": {
+        "name": "Reminder time"
+      },
+      "uric_acid_reminder_time": {
+        "name": "Reminder time"
+      },
+      "cholesterol_reminder_time": {
+        "name": "Reminder time"
+      },
+      "hemoglobin_reminder_time": {
+        "name": "Reminder time"
+      },
+      "hematocrit_reminder_time": {
         "name": "Reminder time"
       }
     },
@@ -749,7 +1066,7 @@
       "message": "Select a person (config entry or one of its entities)."
     },
     "metric_required": {
-      "message": "Select a measurement (weight, waist)."
+      "message": "Choose a measurement, for example weight."
     },
     "unknown_metric": {
       "message": "Unknown measurement: {metric}."
@@ -789,6 +1106,9 @@
     },
     "dose_in_future": {
       "message": "This dose lies in the future."
+    },
+    "messgeraet_nicht_da": {
+      "message": "The blood meter is not transmitting. Switch it on and try again."
     }
   },
   "services": {
@@ -900,11 +1220,11 @@
         },
         "metric": {
           "name": "Measurement",
-          "description": "Weight, waist circumference or blood pressure."
+          "description": "Weight, waist, blood pressure or a blood value."
         },
         "value": {
           "name": "Value",
-          "description": "Weight (kg) or waist circumference (cm)."
+          "description": "Value, for example weight in kg, waist in cm or blood glucose in mg/dL."
         },
         "measured_at": {
           "name": "Measured at",
@@ -938,7 +1258,7 @@
         },
         "metric": {
           "name": "Measurement",
-          "description": "Weight, waist circumference or blood pressure."
+          "description": "Weight, waist, blood pressure or a blood value."
         },
         "date": {
           "name": "Date",
@@ -960,7 +1280,7 @@
         },
         "metric": {
           "name": "Measurement",
-          "description": "Weight, waist circumference or blood pressure."
+          "description": "Weight, waist, blood pressure or a blood value."
         },
         "start": {
           "name": "Start",
@@ -986,7 +1306,7 @@
         },
         "metric": {
           "name": "Measurement",
-          "description": "Weight, waist circumference or blood pressure."
+          "description": "Weight, waist, blood pressure or a blood value."
         },
         "start": {
           "name": "Start",
@@ -1333,6 +1653,26 @@
           "description": "Height in cm."
         }
       }
+    },
+    "blutwerte": {
+      "name": "Get blood values",
+      "description": "Latest entries of the blood meter, newest first.",
+      "fields": {
+        "anzahl": {
+          "name": "Count",
+          "description": "How many entries."
+        }
+      }
+    },
+    "blutwert_loeschen": {
+      "name": "Delete blood value",
+      "description": "Removes an entry of the blood meter, also for the person.",
+      "fields": {
+        "id": {
+          "name": "ID",
+          "description": "ID from \"Get blood values\"."
+        }
+      }
     }
   },
   "device": {
@@ -1347,6 +1687,27 @@
     },
     "waage": {
       "name": "Body scale"
+    },
+    "blood_glucose": {
+      "name": "{person} Blood glucose"
+    },
+    "ketone": {
+      "name": "{person} Ketone"
+    },
+    "uric_acid": {
+      "name": "{person} Uric acid"
+    },
+    "cholesterol": {
+      "name": "{person} Cholesterol"
+    },
+    "hemoglobin": {
+      "name": "{person} Hemoglobin"
+    },
+    "hematocrit": {
+      "name": "{person} Hematocrit"
+    },
+    "messgeraet": {
+      "name": "Blood meter"
     }
   }
 }

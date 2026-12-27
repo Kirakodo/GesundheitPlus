@@ -168,9 +168,10 @@ def signal_update(entry_id: str) -> str:
 
 
 # ------------------------------------------------------- Bereiche seit 3.0.0
-# Ein Eintrag ist eine Person oder (mit art = waage) eine Körperwaage
+# Ein Eintrag ist eine Person oder (mit art) ein Gerät: Körperwaage oder Blutmessgerät
 CONF_ART: Final = "art"
 ART_WAAGE: Final = "waage"
+ART_MESSGERAET: Final = "messgeraet"
 
 # Optionen der Person
 CONF_SCHMERZ: Final = "schmerz_tagebuch"
@@ -180,3 +181,6 @@ DEFAULT_DASHBOARD: Final = "gesundheit-plus"
 
 SOURCE_WAAGE: Final = "waage"
 EVENT_WIEGUNG: Final = f"{DOMAIN}_wiegung"
+
+SOURCE_MESSGERAET: Final = "messgeraet"
+EVENT_BLUTWERT: Final = f"{DOMAIN}_blutwert"

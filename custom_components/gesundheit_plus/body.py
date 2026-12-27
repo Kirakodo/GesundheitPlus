@@ -70,7 +70,7 @@ def default_subentry_data(metric: MetricType) -> dict[str, Any]:
     """Subentry data of a newly tracked measurement: reminder at 07:00."""
     return {
         CONF_METRIC: metric.key,
-        CONF_REMINDER_ENABLED: True,
+        CONF_REMINDER_ENABLED: metric.reminder,
         CONF_REMINDER_TIME: DEFAULT_REMINDER_TIME,
         CONF_WEEKDAYS: list(metric.default_weekdays),
     }
@@ -215,6 +215,7 @@ class BodyTracker:
         *,
         source: str,
         measured_at: datetime | None = None,
+        context: str | None = None,
     ) -> list[Measurement]:
         """Store the values of one reading (e.g. systolic, diastolic, pulse) together."""
         metric = self._metric(key)
@@ -231,7 +232,7 @@ class BodyTracker:
             # Waage und eine Automation tragen dieselbe Wiegung ein: nur einmal speichern
             return [doppelt]
         stored = [
-            self.store.add(field.key, round(values[field.key], field.decimals + 1), when, source)
+            self.store.add(field.key, round(values[field.key], field.decimals + 1), when, source, context)
             for field in metric.fields
             if field.key in values
         ]
@@ -243,6 +244,7 @@ class BodyTracker:
             "units": {m.metric: FIELDS[m.metric].unit for m in stored},
             "measured_at": when.isoformat(),
             "source": source,
+            **({"context": context} if context else {}),
         }
         if metric.single:
             event["value"] = stored[0].value

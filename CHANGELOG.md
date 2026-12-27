@@ -1,5 +1,17 @@
 # Changelog
 
+## 3.1.0
+
+- Neu: Blutmessgerät FORA 6 Connect direkt über Bluetooth, ohne Cloud und ohne Hersteller-App. Blutzucker, Keton, Harnsäure, Cholesterin, Hämoglobin und Hämatokrit landen nach dem Messen von selbst bei der Person.
+- Die sechs Blutwerte lassen sich auch von Hand eintragen, mit Verlauf, Trend und Erinnerung
+- Noch ohne echtes Gerät getestet: Bitte vergleiche die ersten Werte mit der Anzeige
+
+---
+
+- New: FORA 6 Connect blood meter directly via Bluetooth, no cloud and no vendor app. Glucose, ketone, uric acid, cholesterol, hemoglobin and hematocrit are stored for the person after measuring.
+- The six blood values can also be entered by hand, with history, trend and reminder
+- Not yet tested with a real meter: please compare the first values with the display
+
 ## 3.0.1
 
 - „Dosisverlauf ansehen“ führt auch von anderen Dashboards aus zur Statistik von Gesundheit+

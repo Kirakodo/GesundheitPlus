@@ -144,12 +144,18 @@ add_measurement:
             - weight
             - waist
             - blood_pressure
+            - blood_glucose
+            - ketone
+            - uric_acid
+            - cholesterol
+            - hemoglobin
+            - hematocrit
     value:
       required: false
       selector:
         number:
-          min: 20
-          max: 400
+          min: 0
+          max: 600
           step: 0.1
           mode: box
     systolic:
@@ -367,3 +373,9 @@ wiegung_zuordnen:
     id: {required: true, selector: {text: }}
     fremd: {required: true, default: true, selector: {boolean: }}
     gesundheit_entity: {selector: {entity: {integration: gesundheit_plus}}}
+blutwerte:
+  fields:
+    anzahl: {default: 30, selector: {number: {min: 1, max: 5000, mode: box}}}
+blutwert_loeschen:
+  fields:
+    id: {required: true, selector: {text: }}

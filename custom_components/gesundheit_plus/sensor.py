@@ -19,7 +19,7 @@ from homeassistant.helpers.entity_platform import AddConfigEntryEntitiesCallback
 from homeassistant.helpers.event import async_track_time_change
 from homeassistant.util import dt as dt_util
 
-from . import GesundheitPlusConfigEntry, waage_sensor
+from . import GesundheitPlusConfigEntry, messgeraet_entitaeten, waage_sensor
 from .body import BodyTracker
 from .entity import (
     BodyEntity,
@@ -33,7 +33,7 @@ from .measurement_reminders import TrackedMetric
 from .metrics import BLOOD_PRESSURE, ValueField
 from .models import DoseStatus, Medication, OnDemandMedication
 from .on_demand import OnDemandTracker
-from .personen import ist_waage
+from .personen import ist_messgeraet, ist_waage
 from .scheduler import ReminderManager
 from .stats import BloodPressureCategory, BmiCategory, TrendDirection, WhtrCategory
 
@@ -163,6 +163,9 @@ async def async_setup_entry(
     """Set up sensors."""
     if ist_waage(entry):
         await waage_sensor.async_setup_entry(hass, entry, async_add_entities)
+        return
+    if ist_messgeraet(entry):
+        async_add_entities(messgeraet_entitaeten.sensoren(entry.runtime_data))
         return
     manager = entry.runtime_data
     if manager.schmerz is not None:

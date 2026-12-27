@@ -50,7 +50,7 @@ from .const import (
 )
 from .metrics import BLOOD_PRESSURE, METRICS
 from .models import DoseRecord, DoseStatus
-from .personen import geladene_personen, ist_waage
+from .personen import geladene_personen, ist_geraet
 
 if TYPE_CHECKING:
     from .body import BodyTracker
@@ -82,7 +82,7 @@ HISTORY_SCHEMA = vol.Schema(
 
 def _manager_for_entry(hass: HomeAssistant, entry_id: str) -> ReminderManager:
     entry = hass.config_entries.async_get_entry(entry_id)
-    if entry is None or entry.domain != DOMAIN or entry.state is not ConfigEntryState.LOADED or ist_waage(entry):
+    if entry is None or entry.domain != DOMAIN or entry.state is not ConfigEntryState.LOADED or ist_geraet(entry):
         raise ServiceValidationError(translation_domain=DOMAIN, translation_key="entry_not_loaded")
     return entry.runtime_data
 

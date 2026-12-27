@@ -37,6 +37,8 @@ METRIC_ICONS = {
     WEIGHT.key: "mdi:scale-bathroom",
     WAIST.key: "mdi:tape-measure",
     BLOOD_PRESSURE.key: "mdi:heart-pulse",
+    "blood_glucose": "mdi:diabetes",
+    **dict.fromkeys(("ketone", "uric_acid", "cholesterol", "hemoglobin", "hematocrit"), "mdi:blood-bag"),
 }
 
 TEXTS: dict[str, dict[str, str]] = {
@@ -1146,6 +1148,7 @@ def _body_view(
         if metric.single:
             tiles: list[tuple[str, str]] = [
                 (f"{key}_last", texts["current"]),
+                *([(f"{key}_average_7d", texts["avg_7d"])] if metric.main.average else []),
                 (f"{key}_trend_direction", texts["trend"]),
                 (f"{key}_change_7d", texts["days_7"]),
                 (f"{key}_change_30d", texts["days_30"]),
