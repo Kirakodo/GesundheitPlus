@@ -69,7 +69,8 @@ const GE_STAND = {};
 class GesundheitEinstellungen extends HTMLElement {
   setConfig(c) {
     this._config = c || {};
-    const i = this._config.index || 0;
+    window.gesundheitPlusHoehe(this, c);
+    const i = this._config.person || this._config.index || 0;
     this._s = GE_STAND[i] = GE_STAND[i] || { _reiter: this._ausHash() || 'medikamente' };
   }
   getCardSize() { return 12; }
@@ -103,7 +104,7 @@ class GesundheitEinstellungen extends HTMLElement {
     if (!this._hass || this._laeuft) return;
     try {
       const [a, b] = await Promise.all([this._dienst('einstellungen'), this._dienst('dosis_verlauf')]);
-      const neu = a.response.personen[this._config.index || 0];
+      const wer = this._config.person, neu = wer ? a.response.personen.find((p) => p.name === wer) : a.response.personen[this._config.index || 0];
       if (neu) this._plan = (await this._dienst('medikationsplan', { person: neu.id })).response;
       // Während die Integration neu lädt, fehlt die Person kurz: dann bleibt die Anzeige stehen
       if (!neu && this._p) { clearTimeout(this._warte); this._warte = setTimeout(() => this._laden(), 1500); return; }

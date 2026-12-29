@@ -1,5 +1,21 @@
 # Changelog
 
+## 3.3.0
+
+- Neue Startseite: Fälliges und die nächste Einnahme stehen oben, dazu Körperdaten, Körperkarte, Vitalwerte und Schmerz-Tagebuch in drei Spalten. Am Handy kommt das Wichtigste zuerst.
+- Alle Seiten bestehen jetzt aus einzelnen Karten. Mit **Stift → ⋮ → Kontrolle übernehmen** lassen sie sich im normalen Bearbeiten-Modus von Home Assistant verschieben, in der Größe ändern und ausblenden.
+- Neue Medikamente und Messwerte erscheinen auch danach von selbst
+- Bedarfsmedikamente stehen in einer kompakten Karte: letzte Einnahme, Tage im Monat und ein Knopf zum Eintragen, mit Rückfrage und „Rückgängig“
+- In der Statistik ist jedes Diagramm eine eigene Karte, der Zeitraum oben gilt weiter für alle
+
+---
+
+- New start page: due doses and the next intake come first, followed by body data, body map, vital signs and pain diary in three columns. On the phone the most important things come first.
+- All pages now consist of single cards. With **pencil → ⋮ → Take control** you can move, resize and hide them in the normal edit mode of Home Assistant.
+- New medications and measurements still appear on their own afterwards
+- On-demand medications are shown in one compact card: last intake, days this month and a button to log an intake, with confirmation and undo
+- Every chart of the statistics is a card of its own, the period at the top still applies to all
+
 ## 3.2.2
 
 - Blutzucker steht im Dashboard in mg/dL und mmol/L nebeneinander: Übersicht, Seite Blutwerte, Liste der Messungen und Statistik

@@ -33,7 +33,7 @@ function gmWann(iso) {
 }
 
 class GesundheitMedikamente extends HTMLElement {
-  setConfig(c) { this._config = c || {}; }
+  setConfig(c) { window.gesundheitPlusHoehe(this, c); this._config = c || {}; }
   getCardSize() { return 6; }
   getGridOptions() { return { columns: 12, min_columns: 6 }; }
   connectedCallback() { this._neu = () => this._laden(); window.addEventListener('gesundheit-dosis', this._neu); if (this._hass && this._p) this._laden(); }

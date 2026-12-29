@@ -337,7 +337,7 @@ li .t div:first-child{font-weight:500}
 `;
 
 class GesundheitDosisVerlauf extends HTMLElement {
-  setConfig(c) { this._config = c || {}; this._tage = this._tage == null ? 30 : this._tage; }
+  setConfig(c) { window.gesundheitPlusHoehe(this, c); this._config = c || {}; this._tage = this._tage == null ? 30 : this._tage; }
   getCardSize() { return 8; }
   getGridOptions() { return { columns: 'full' }; }
   zeitraum(t) { this._tage = t; if (this._daten) this._zeichnen(); }
