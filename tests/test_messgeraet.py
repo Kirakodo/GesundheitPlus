@@ -8,6 +8,7 @@ from unittest.mock import patch
 from homeassistant.core import HomeAssistant
 from homeassistant.data_entry_flow import FlowResultType
 from homeassistant.exceptions import ServiceValidationError
+from homeassistant.helpers import entity_registry as er
 from homeassistant.helpers.service_info.bluetooth import BluetoothServiceInfo
 from homeassistant.util import dt as dt_util
 import pytest
@@ -53,6 +54,8 @@ class Geraet:
         self.abriss_nach: int | None = None
         self.gekoppelt = False
         self.getrennt = 0
+        self.uhr = dt_util.now().replace(tzinfo=None)
+        self.uhr_fest = False
 
     async def start_notify(self, char: str, empfang) -> None:
         assert char == P.CHAR
@@ -78,6 +81,12 @@ class Geraet:
             a = bytes(4)
         elif befehl == P.MODELL:
             a = bytes((0x83, 0x41, 0, 0))
+        elif befehl == P.UHR:
+            a = _zeit(self.uhr) if self.uhr else bytes(4)
+        elif befehl == P.UHR_STELLEN:
+            if not self.uhr_fest:
+                self.uhr = P.zeitpunkt(d)
+            a = d[2:6]
         elif befehl == P.ANZAHL:
             assert d[2] == 1
             a = len(self.eintraege).to_bytes(2, "little") + bytes(2)
@@ -141,6 +150,7 @@ async def person(hass: HomeAssistant, enable_bluetooth, berlin, phone_calls) -> 
 def test_protokoll() -> None:
     assert P.anfrage(P.WECKEN).hex() == "512200000000a316"
     assert P.anfrage_eintrag(P.WERT, 300).hex() == "51262c010001a348"
+    assert P.anfrage_uhr_stellen(datetime(2026, 12, 29, 18, 30)).hex()[:14] == "51339d351e12a3"
     # Beispiel aus einer Quelle mit echtem Gerät: 107 mg/dL
     zeit, roh = bytes([81, 37, 68, 34, 36, 12, 165, 177]), bytes([81, 38, 107, 0, 0, 0, 165, 135])
     assert P.ist_antwort(zeit) and P.ist_antwort(roh)
@@ -160,6 +170,22 @@ async def test_erkannt_und_eingerichtet(hass: HomeAssistant, person) -> None:
     assert r["options"] == {"person": person.entry_id}
     r = await hass.config_entries.options.async_init(r["result"].entry_id)
     assert r["step_id"] == "messgeraet"
+
+
+@pytest.mark.parametrize(
+    ("anfang", "dienste", "ergebnis"),
+    [
+        ("C0:26:DA", WERBUNG.service_uuids, FlowResultType.FORM),
+        ("C0:26:DA", [], FlowResultType.ABORT),
+        ("AA:BB:CC", WERBUNG.service_uuids, FlowResultType.ABORT),  # Messgerät eines anderen Herstellers
+    ],
+)
+async def test_erkannt_ohne_namen(hass: HomeAssistant, person, anfang, dienste, ergebnis) -> None:
+    """Beim passiven Empfang steht statt des Namens die Adresse da."""
+    adresse = f"{anfang}:11:22:33"
+    info = BluetoothServiceInfo(adresse, adresse, -82, {}, {}, dienste, "local")
+    r = await hass.config_entries.flow.async_init(DOMAIN, context={"source": "bluetooth"}, data=info)
+    assert r["type"] is ergebnis
 
 
 async def test_von_hand_eingerichtet(hass: HomeAssistant, person) -> None:
@@ -287,9 +313,29 @@ async def test_wartet_auf_die_person(hass: HomeAssistant, person, berlin) -> Non
 
 async def test_falsche_uhr(hass: HomeAssistant, person) -> None:
     fora = await _messgeraet(hass, person)
-    await _lesen(hass, fora, Geraet((JETZT + timedelta(days=2), GLUKOSE, 0, 101)))
+    geraet = Geraet((JETZT + timedelta(days=2), GLUKOSE, 0, 101))
+    geraet.uhr, geraet.uhr_fest = JETZT + timedelta(days=2), True
+    await _lesen(hass, fora, geraet)
     assert _werte(person, "blood_glucose") == []
     assert hass.states.get("sensor.blood_meter_status").state == "uhr_falsch"
+
+
+@pytest.mark.parametrize("uhr", [None, datetime(2018, 1, 1, 0, 3)])
+async def test_uhr_wird_gestellt(hass: HomeAssistant, person, uhr) -> None:
+    fora = await _messgeraet(hass, person)
+    geraet = Geraet()
+    geraet.uhr = uhr
+    await _lesen(hass, fora, geraet)
+    assert geraet.uhr == dt_util.now().replace(tzinfo=None, second=0, microsecond=0)
+    status = hass.states.get("sensor.blood_meter_status")
+    assert status.state == "bereit" and status.attributes["uhr_gestellt"]
+
+
+async def test_richtige_uhr_bleibt(hass: HomeAssistant, person) -> None:
+    fora = await _messgeraet(hass, person)
+    geraet = Geraet()
+    await _lesen(hass, fora, geraet)
+    assert P.UHR_STELLEN not in [d[1] for d in geraet.anfragen]
 
 
 async def test_aufwachen_startet_das_lesen(hass: HomeAssistant, person) -> None:
@@ -345,3 +391,16 @@ async def test_quellen_und_personenfilter(hass: HomeAssistant, person, hass_ws_c
     assert p["koerper_seite"].endswith("-koerper")
     assert len((await _dienst(hass, "blutwerte", person=person.entry_id))["blutwerte"]) == 1
     assert (await _dienst(hass, "blutwerte", person="andere"))["blutwerte"] == []
+
+
+async def test_eintragen_in_anderer_einheit(hass: HomeAssistant, person) -> None:
+    """Auf mmol/L umgestellt: eine Nachkommastelle, gespeichert wird weiter in mg/dL."""
+    fora = await _messgeraet(hass, person)
+    await _lesen(hass, fora, Geraet((JETZT, GLUKOSE, 0, 104)))
+    eingabe = "number.anna_blood_glucose_enter"
+    assert hass.states.get(eingabe).attributes["step"] == 1
+    er.async_get(hass).async_update_entity_options(eingabe, "number", {"unit_of_measurement": "mmol/L"})
+    await hass.async_block_till_done()
+    assert hass.states.get(eingabe).attributes["step"] == 0.1
+    await hass.services.async_call("number", "set_value", {"entity_id": eingabe, "value": 6.5}, blocking=True)
+    assert person.runtime_data.body.draft_value("blood_glucose") == pytest.approx(117.1, abs=0.1)

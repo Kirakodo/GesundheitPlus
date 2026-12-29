@@ -76,17 +76,17 @@ Weicht eine Wiegung stark ab, gilt sie als fremd und zählt nicht.
 
 Unterstützt wird das **FORA 6 Connect** (GD82). Nötig ist derselbe Bluetooth-Empfänger wie bei der Waage.
 
-1. Am Gerät Datum und Uhrzeit einstellen. Die Zeit jeder Messung kommt vom Gerät.
-2. Die App **iFORA HM** auf dem Handy schließen, sonst belegt sie das Gerät.
-3. Das Gerät einschalten oder eine Messung machen. Home Assistant meldet ein neues Blutmessgerät.
-4. Hinzufügen und unter **Konfigurieren** die Person auswählen.
+1. Die App **iFORA HM** auf dem Handy schließen, sonst belegt sie das Gerät.
+2. Das Gerät in der Nähe des Bluetooth-Empfängers einschalten und wieder ausschalten, das Bluetooth-Licht blinkt. Home Assistant meldet ein neues Blutmessgerät.
+3. Hinzufügen und unter **Konfigurieren** die Person auswählen.
+4. Noch einmal ein- und ausschalten, erst danach messen. Dabei stellt Home Assistant Datum und Uhrzeit am Gerät. Das passiert auch später von selbst, zum Beispiel nach einem Batteriewechsel.
 
 Danach reicht das Messen: Sobald sich das Gerät abschaltet und das Bluetooth-Licht blinkt, holt Home Assistant die neuen Werte. Klappt das nicht, das Gerät einschalten und **Jetzt auslesen** drücken. Kontrollmessungen (QC) zählen nicht. Die Seite **Blutwerte** im Dashboard zeigt alle Werte und die Liste der Messungen, dort löscht 🗑 einzelne. Den Verlauf zeigt **Statistik → Blutwerte**. Die farbigen Zonen beim Blutzucker (70 bis 180 mg/dL) sind der übliche Zielbereich für Menschen mit Diabetes, keine Diagnose.
 
 > [!WARNING]
-> Die Anbindung ist noch nicht mit einem echten Gerät getestet. Vergleiche die ersten Werte jeder Messart mit der Anzeige. Entscheide über Insulin oder andere Medikamente nur nach der Anzeige des Geräts.
+> Mit einem echten Gerät geprüft ist bisher nur der Blutzucker in mg/dL. Vergleiche bei den anderen Messarten die ersten Werte mit der Anzeige. Entscheide über Insulin oder andere Medikamente nur nach der Anzeige des Geräts.
 
-Blutzucker wird in mg/dL gespeichert. Zeigt dein Gerät mmol/L, kannst du die Einheit beim Sensor umstellen.
+Blutzucker wird in mg/dL gespeichert, das Dashboard zeigt mmol/L daneben. Zeigt dein Gerät mmol/L, stelle die Einheit beim Sensor um, dann steht mmol/L vorne.
 
 ### Update
 
@@ -153,10 +153,10 @@ Supported are scales for the Fitdays app that speak the AC-27 protocol via Bluet
 
 ### Blood meter
 
-Supported is the **FORA 6 Connect** (GD82). Set date and time on the meter, close the iFORA HM app, switch the meter on and add the discovered device, then choose the person under **Configure**. After a measurement the meter switches off and transmits; Home Assistant then reads the new values. If that fails, switch the meter on and press **Read now**. Control tests (QC) do not count.
+Supported is the **FORA 6 Connect** (GD82). Close the iFORA HM app, switch the meter on and off again near the Bluetooth receiver and add the discovered device, then choose the person under **Configure**. Switch it on and off once more before the first measurement: Home Assistant then sets date and time on the meter, and keeps them correct later on. After a measurement the meter switches off and transmits; Home Assistant then reads the new values. If that fails, switch the meter on and press **Read now**. Control tests (QC) do not count.
 
 > [!WARNING]
-> Not yet tested with a real meter. Compare the first values of each kind with the display. Base decisions about insulin or other medication only on the display of the meter.
+> So far only blood glucose in mg/dL has been checked with a real meter. Compare the first values of the other kinds with the display. Base decisions about insulin or other medication only on the display of the meter.
 
 ### Update
 

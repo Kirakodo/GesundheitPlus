@@ -204,9 +204,15 @@ function gpDiagrammeUmziehen(views, ziel, doppelt) {
 const GP_BLUT = [['blood_glucose', 'Blutzucker', 1], ['ketone', 'Keton', 1], ['uric_acid', 'Harnsäure', 1], ['cholesterol', 'Cholesterin', 0], ['hemoglobin', 'Hämoglobin', 1], ['hematocrit', 'Hämatokrit', 0]];
 const GP_MAHLZEIT = { fasting: 'nüchtern', after_meal: 'nach dem Essen' };
 // Gespeichert wird in mg/dL; der Sensor kann auf mmol/L umgestellt sein
+const GP_MMOL = 18.0156; // mg/dL je mmol/L Glukose, wie in Home Assistant
 function gpBlutFaktor(hass, id, key) {
   const st = hass.states[id];
-  return key === 'blood_glucose' && st && st.attributes.unit_of_measurement === 'mmol/L' ? 1 / 18 : 1;
+  return key === 'blood_glucose' && st && st.attributes.unit_of_measurement === 'mmol/L' ? 1 / GP_MMOL : 1;
+}
+// Blutzucker in der jeweils anderen Einheit: 104 mg/dL -> "5,8 mmol/L"
+function gpZuckerZweit(wert, einheit) {
+  if (wert == null || !isFinite(wert)) return '';
+  return einheit === 'mg/dL' ? gpZahl(wert / GP_MMOL, 1) + ' mmol/L' : einheit === 'mmol/L' ? gpZahl(wert * GP_MMOL, 0) + ' mg/dL' : '';
 }
 
 // Seite "Blutwerte" und Bereich in der Statistik, sobald jemand ein Messgerät oder Blutwerte hat.
@@ -243,8 +249,9 @@ function gpBlutErgaenzen(hass, vorn, personen) {
     const kachel = function (id, name, extra) { return Object.assign({ type: 'tile', entity: id, name: name, grid_options: { columns: 6 } }, extra || {}); };
     const werte = [{ type: 'heading', heading: 'Blutwerte' + von, icon: 'mdi:water' }];
     GP_BLUT.forEach(function (b) {
-      if (e['blut_' + b[0]]) werte.push(kachel(e['blut_' + b[0]], b[1]));
-      if (b[0] === 'blood_glucose' && e.blut_schnitt) werte.push(kachel(e.blut_schnitt, 'Blutzucker, 7 Tage'));
+      const zucker = b[0] === 'blood_glucose' ? { type: 'custom:gesundheit-blutzucker-card' } : {};
+      if (e['blut_' + b[0]]) werte.push(kachel(e['blut_' + b[0]], b[1], zucker));
+      if (b[0] === 'blood_glucose' && e.blut_schnitt) werte.push(kachel(e.blut_schnitt, 'Blutzucker, 7 Tage', zucker));
     });
     if (werte.length === 1) werte.push({ type: 'markdown', content: 'Noch keine Messung. Nach dem ersten Messen erscheinen die Werte hier.' });
     if (statistik) werte.push(link('Verlauf ansehen', 'mdi:chart-line', gpBasis() + statistik));
@@ -882,7 +889,9 @@ class GesundheitKoerperCard extends HTMLElement {
       const w = self._wertTeil(self._quelle('blut_' + b[0])), zs = hass.states[self._quelle('blut_' + b[0] + '_zeit')], t = zs ? new Date(zs.state) : null;
       const schnitt = b[0] === 'blood_glucose' ? self._zahl(self._quelle('blut_schnitt')) : null;
       const wann = t && !isNaN(t) ? t.toLocaleString('de-DE', { day: '2-digit', month: '2-digit', hour: '2-digit', minute: '2-digit' }) : '';
-      koerperdaten += self._kpi(b[1], w[0], w[1], wann + (schnitt === null ? '' : (wann ? ' · ' : '') + 'Ø 7 Tage ' + gpZahl(schnitt, w[1] === 'mmol/L' ? 1 : 0)));
+      const einheit = (hass.states[self._quelle('blut_' + b[0])] || { attributes: {} }).attributes.unit_of_measurement;
+      const zweit = b[0] === 'blood_glucose' ? gpZuckerZweit(self._zahl(self._quelle('blut_' + b[0])), einheit) : '';
+      koerperdaten += self._kpi(b[1], w[0], w[1], [zweit, wann, schnitt === null ? '' : 'Ø 7 Tage ' + gpZahl(schnitt, einheit === 'mmol/L' ? 1 : 0)].filter(Boolean).join(' · '));
     });
 
     // Ausgewählte Region
@@ -1318,6 +1327,8 @@ class GesundheitStatistikCard extends HTMLElement {
     return gpZahl(v, dez == null ? (Math.abs(v) >= 200 ? 0 : 1) : dez) + (ohne || !this._einheit ? '' : (this._einheit === '/10' ? '' : ' ') + this._einheit);
   }
 
+  _zweit(v) { return this._config.feld === 'blood_glucose' || this._config.zonen === 'blutzucker' ? gpZuckerZweit(v, this._einheit) : ''; }
+
   _kopf(daten, k, summe) {
     const kopf = this.shadowRoot.querySelector('.kopf'), c = this._config, self = this;
     const titel = c.eingebettet ? '' : '<div class="titel">' + gpEsc(this._name(true)) + '</div>';
@@ -1332,7 +1343,7 @@ class GesundheitStatistikCard extends HTMLElement {
       unten = 'Höchster: ' + gpEsc(self._fmt(hoch[k])) + ' (' + (hoch.woche ? 'Woche ab ' : '') + gpDatum(hoch.t, this._jahr ? { day: 'numeric', month: 'short', year: 'numeric' } : { day: 'numeric', month: 'short' }) + ')';
     } else {
       const st = this._hass.states[c.entity], live = st ? parseFloat(st.state) : NaN, letzt = isFinite(live) ? live : werte[werte.length - 1];
-      gross = gpEsc(self._fmt(letzt));
+      gross = gpEsc(self._fmt(letzt)) + (self._zweit(letzt) ? ' <small>' + gpEsc(self._zweit(letzt)) + '</small>' : '');
       const diff = letzt - werte[0], rund = Math.abs(diff) >= 0.05;
       unten = werte.length > 1 ? (rund ? (diff > 0 ? '▲ ' : '▼ ') + gpEsc(self._fmt(Math.abs(diff))) + (self._einheit === '%' ? '-Punkte' : '') : 'unverändert') + ' seit ' + gpDatum(v[0].t, this._jahr ? { day: 'numeric', month: 'short', year: 'numeric' } : { day: 'numeric', month: 'short' }) + ' · Ø ' + gpEsc(self._fmt(mittel)) : 'einziger Wert';
       const ende = v[v.length - 1].t;
@@ -1452,7 +1463,7 @@ class GesundheitStatistikCard extends HTMLElement {
   _zeigen(i) {
     const geo = this._geo, d = geo.daten[i], self = this, tip = this.shadowRoot.querySelector('.tip'), dz = Math.max(1, geo.dez);
     const z = function (v) { return gpEsc(self._fmt(v, Math.abs(v) >= 200 ? 0 : dz)); };
-    tip.innerHTML = '<b>' + z(d[geo.k]) + '</b>' + (geo.band && d.min != null ? '<span>' + gpZahl(d.min, dz) + ' bis ' + gpZahl(d.max, dz) + '</span>' : '')
+    tip.innerHTML = '<b>' + z(d[geo.k]) + '</b>' + (this._zweit(d[geo.k]) ? '<span>' + gpEsc(this._zweit(d[geo.k])) + '</span>' : '') + (geo.band && d.min != null ? '<span>' + gpZahl(d.min, dz) + ' bis ' + gpZahl(d.max, dz) + '</span>' : '')
       + '<span>' + (d.woche ? 'Woche ab ' : '') + gpDatum(d.t, geo.jahr ? { day: 'numeric', month: 'short', year: 'numeric' } : { weekday: 'short', day: 'numeric', month: 'short' }) + '</span>';
     tip.hidden = false;
     const lx = geo.x(d), halb = tip.offsetWidth / 2;
@@ -1820,7 +1831,11 @@ class GesundheitBlutwerteCard extends HTMLElement {
     const b = GP_BLUT.find(function (x) { return x[0] === w.art; });
     if (!b || w.wert == null) return 'Rohwert ' + w.rohwert;
     const f = gpBlutFaktor(this._hass, gpPerson(this._hass, this, this._config.person).entitaeten['blut_' + w.art], w.art);
-    return gpZahl(w.wert * f, b[2]) + ' ' + (f === 1 ? w.einheit : 'mmol/L');
+    return gpZahl(w.wert * f, f === 1 && w.art === 'blood_glucose' ? 0 : b[2]) + ' ' + (f === 1 ? w.einheit : 'mmol/L');
+  }
+  _zweit(w) {
+    if (w.art !== 'blood_glucose' || w.wert == null) return '';
+    return this._wert(w).endsWith('mmol/L') ? gpZahl(w.wert, 0) + ' mg/dL' : gpZuckerZweit(w.wert, 'mg/dL');
   }
   _name(w) { const b = GP_BLUT.find(function (x) { return x[0] === w.art; }); return b ? b[1] : 'Unbekannte Messart'; }
   async _loeschen(w) {
@@ -1837,7 +1852,7 @@ class GesundheitBlutwerteCard extends HTMLElement {
       const d = new Date(w.zeit), aus = w.kontrolle ? 'Kontrolle, zählt nicht' : w.uhr_falsch ? 'Uhr am Gerät falsch, zählt nicht' : w.wert == null ? 'zählt nicht' : '';
       const klein = [GP_MAHLZEIT[w.mahlzeit], aus].filter(Boolean).join(', ');
       return '<tr' + (aus ? ' class="aus"' : '') + '><td>' + d.toLocaleDateString('de-DE', { weekday: 'short', day: '2-digit', month: '2-digit' }) + ' ' + gpUhr(w.zeit) + '</td>'
-        + '<td>' + gpEsc(this._name(w)) + (klein ? '<br><small>' + gpEsc(klein) + '</small>' : '') + '</td><td class="r"><b>' + gpEsc(this._wert(w)) + '</b></td>'
+        + '<td>' + gpEsc(this._name(w)) + (klein ? '<br><small>' + gpEsc(klein) + '</small>' : '') + '</td><td class="r"><b>' + gpEsc(this._wert(w)) + '</b>' + (this._zweit(w) ? '<br><small>' + gpEsc(this._zweit(w)) + '</small>' : '') + '</td>'
         + '<td class="r"><button data-i="' + i + '" title="Messung löschen" aria-label="Messung löschen"><ha-icon icon="mdi:delete-outline"></ha-icon></button></td></tr>';
     }, this).join('');
     this.shadowRoot.innerHTML = '<style>'
@@ -1859,6 +1874,42 @@ class GesundheitBlutwerteCard extends HTMLElement {
 }
 gpDefinieren('gesundheit-blutwerte-card', GesundheitBlutwerteCard);
 
+// Kachel wie die von Home Assistant, aber mit beiden Einheiten für Blutzucker
+class GesundheitBlutzuckerCard extends HTMLElement {
+  static getConfigForm() {
+    return { schema: [{ name: 'entity', required: true, selector: { entity: { domain: 'sensor' } } }, { name: 'name', selector: { text: {} } }],
+      computeLabel: function (s) { return { entity: 'Entität', name: 'Name' }[s.name]; } };
+  }
+  static getStubConfig(hass) {
+    return { entity: Object.keys(hass.states).find(function (e) { return e.indexOf('sensor.') === 0 && hass.states[e].attributes.device_class === 'blood_glucose_concentration'; }) || '' };
+  }
+  setConfig(c) { if (!c || !c.entity) throw new Error('Bitte eine Entität wählen'); this._config = c; this._st = undefined; if (this._hass) this.hass = this._hass; }
+  set hass(hass) {
+    this._hass = hass;
+    const st = hass.states[this._config.entity] || null;
+    if (st === this._st) return;
+    this._st = st;
+    const v = st ? parseFloat(st.state) : NaN, einheit = st ? st.attributes.unit_of_measurement : '', zweit = gpZuckerZweit(v, einheit);
+    const text = isFinite(v) ? gpZahl(v, einheit === 'mmol/L' ? 1 : 0) + ' ' + einheit : st ? 'Noch kein Wert' : 'Nicht verfügbar';
+    if (!this.shadowRoot) {
+      this.attachShadow({ mode: 'open' });
+      const self = this, auf = function () { self.dispatchEvent(new CustomEvent('hass-more-info', { bubbles: true, composed: true, detail: { entityId: self._config.entity } })); };
+      this.addEventListener('click', auf);
+      this.addEventListener('keydown', function (ev) { if (ev.key === 'Enter' || ev.key === ' ') { ev.preventDefault(); auf(); } });
+    }
+    this.shadowRoot.innerHTML = '<style>:host{display:block;height:100%}ha-card{height:100%;min-height:56px;box-sizing:border-box;display:flex;align-items:center;gap:10px;padding:8px 10px;cursor:pointer}'
+      + 'ha-card:focus-visible{outline:2px solid var(--primary-color);outline-offset:2px}'
+      + '.i{flex:none;width:36px;height:36px;border-radius:50%;display:flex;align-items:center;justify-content:center;color:var(--state-icon-color)}'
+      + '.t{min-width:0}.n,.w{overflow:hidden;text-overflow:ellipsis;color:var(--primary-text-color)}.n{font-size:14px;font-weight:500;line-height:20px;white-space:nowrap}.w{font-size:12px;line-height:16px}.w span{white-space:nowrap}</style>'
+      + '<ha-card tabindex="0" role="button"><div class="i"><ha-state-icon></ha-state-icon></div><div class="t"><div class="n">' + gpEsc(this._config.name || (st && st.attributes.friendly_name) || this._config.entity)
+      + '</div><div class="w"><span>' + gpEsc(text) + (zweit ? ' ·</span> <span>' + gpEsc(zweit) : '') + '</span></div></div></ha-card>';
+    Object.assign(this.shadowRoot.querySelector('ha-state-icon'), { hass: hass, stateObj: st || undefined });
+  }
+  getCardSize() { return 1; }
+  getGridOptions() { return { columns: 6, min_columns: 6, rows: 'auto' }; }
+}
+gpDefinieren('gesundheit-blutzucker-card', GesundheitBlutzuckerCard);
+
 window.customCards = window.customCards || [];
 window.customCards.push({ type: 'gesundheit-faellig-card', name: 'Gesundheit: Jetzt fällig', description: 'Fällige Medikamente einnehmen, verschieben, pausieren; Verpasstes nachtragen' });
 window.customCards.push({ type: 'gesundheit-medikamente-card', name: 'Gesundheit: Medikamente', description: 'Eine Zeile je Medikament mit nächster Einnahme, Dosis ändern und Absetzen' });
@@ -1868,4 +1919,5 @@ window.customCards.push({ type: 'gesundheit-statistik-card', name: 'Gesundheit: 
 window.customCards.push({ type: 'gesundheit-statistik-seite', name: 'Gesundheit: Statistik-Seite', description: 'Alle Verläufe mit gemeinsamem Zeitraum und Bereichsfilter' });
 window.customCards.push({ type: 'gesundheit-wiegungen-card', name: 'Gesundheit: Wiegungen', description: 'Protokoll der Körperwaage mit Löschen einzelner Wiegungen' });
 window.customCards.push({ type: 'gesundheit-blutwerte-card', name: 'Gesundheit: Blutwerte', description: 'Protokoll des Blutmessgeräts mit Löschen einzelner Messungen' });
+window.customCards.push({ type: 'gesundheit-blutzucker-card', name: 'Gesundheit: Blutzucker', description: 'Blutzucker in mg/dL und mmol/L' });
 console.info('Gesundheit+ ' + GP_VERSION + ' geladen');

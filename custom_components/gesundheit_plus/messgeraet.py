@@ -46,6 +46,7 @@ SITZUNGEN_JE_AUFWACHEN = 3
 PAUSE_S = 20
 WACH_LUECKE_S = 20  # so lange Funkstille, dann gilt ein neues Signal als "Gerät aufgewacht"
 PRUEF_TAKT = timedelta(seconds=2)
+UHR_TOLERANZ = timedelta(minutes=2)  # die Uhr des Geräts kennt keine Sekunden
 MAX_EINTRAEGE = 2000  # im Gerät: 1000 Messungen, teils mit Begleitwert
 SPEICHER_FAST_VOLL = 900  # ab hier kann das Gerät alte Einträge überschreiben: immer alles lesen
 BEKANNT_GENUG = 6
@@ -158,6 +159,7 @@ class Messgeraet:
         self.anzahl: int | None = None
         self.gelesen: str | None = None
         self.uhr_falsch = False
+        self.uhr_gestellt: str | None = None
         self.letzte_frames: list[str] = []
         self.aufgewacht: list[str] = []
         # Der Speicher des Geräts wurde einmal ganz gelesen: danach reichen die neuen Einträge
@@ -417,6 +419,10 @@ class Messgeraet:
                 await client.start_notify(P.CHAR, leitung.empfang)
             self._melden("liest")
             await self._auslesen(leitung)
+            try:
+                await self._uhr_pruefen(leitung)
+            except Exception as err:  # die Werte sind schon da, die Uhr kommt beim nächsten Mal dran
+                _LOGGER.warning("Uhr des Blutmessgeräts nicht gestellt: %s", err or type(err).__name__)
         finally:
             self.letzte_frames = leitung.frames
             with contextlib.suppress(Exception):
@@ -449,6 +455,22 @@ class Messgeraet:
             await self.aufnehmen(gelesen)
             if gelesen:
                 self.uhr_falsch = any(d["id"] == gelesen[0].id and d.get("uhr_falsch") for d in self.verlauf)
+
+    async def _uhr_pruefen(self, leitung: Leitung) -> None:
+        """Die Zeit jeder Messung kommt vom Gerät. Geht seine Uhr falsch, stellt HA sie."""
+
+        def falsch(d: bytes) -> bool:
+            try:
+                return abs(P.zeitpunkt(d) - dt_util.now().replace(tzinfo=None)) >= UHR_TOLERANZ
+            except P.ProtokollFehler:
+                return True  # nach einem Batteriewechsel kann die Uhr leer sein
+
+        if falsch(await leitung.fragen(P.anfrage(P.UHR))):
+            await leitung.fragen(P.anfrage_uhr_stellen(dt_util.now()))
+            if falsch(await leitung.fragen(P.anfrage(P.UHR))):
+                raise P.ProtokollFehler("Das Gerät hat die Uhrzeit nicht übernommen")
+            self.uhr_gestellt = dt_util.utcnow().isoformat()
+        self.uhr_falsch = False
 
     @staticmethod
     async def _eintraege(leitung: Leitung, anzahl: int, bekannt: set[str], gelesen: list[P.Eintrag]) -> None:
