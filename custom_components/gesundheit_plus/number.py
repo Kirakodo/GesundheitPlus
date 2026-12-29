@@ -186,9 +186,15 @@ class MeasurementInput(MeasurementEntity, NumberEntity):
         self.value_field = field
         self._attr_native_min_value = field.min_value
         self._attr_native_max_value = field.max_value
-        self._attr_native_step = field.step
         self._attr_native_unit_of_measurement = field.unit
         self._attr_device_class = field.number_device_class
+
+    @property
+    def native_step(self) -> float:
+        """One decimal when the user switched the unit, e.g. 5.8 mmol/L instead of 104 mg/dL."""
+        if self.unit_of_measurement != self.native_unit_of_measurement:
+            return 0.1
+        return self.value_field.step
 
     def _update_from_manager(self) -> None:
         self._attr_native_value = self.body.draft_value(self.value_field.key)

@@ -1,5 +1,19 @@
 # Changelog
 
+## 3.2.2
+
+- Blutzucker steht im Dashboard in mg/dL und mmol/L nebeneinander: Übersicht, Seite Blutwerte, Liste der Messungen und Statistik
+- Home Assistant prüft bei jeder Verbindung die Uhr des Blutmessgeräts und stellt Datum und Uhrzeit, wenn sie falsch gehen
+- Das Blutmessgerät wird auch erkannt, wenn der Bluetooth-Empfänger seinen Namen nicht mitbekommt
+- Wer einen Messwert auf eine andere Einheit umstellt, kann ihn auch mit Nachkommastelle eintragen
+
+---
+
+- The dashboard shows blood glucose in mg/dL and mmol/L side by side: overview, blood page, list of measurements and statistics
+- Home Assistant checks the clock of the blood meter on every connection and sets date and time if they are wrong
+- The blood meter is also discovered when the Bluetooth receiver does not see its name
+- If you switch a measurement to another unit, you can enter it with a decimal
+
 ## 3.2.0
 
 - „Dosis ändern“ und „Absetzen“ funktionieren jetzt überall gleich: auf der Seite der Person, in der Statistik, in den Einstellungen und als Aktion. Vor dem Speichern steht da, was passiert, danach geht „Rückgängig“.

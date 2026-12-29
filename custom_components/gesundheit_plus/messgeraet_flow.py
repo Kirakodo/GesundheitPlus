@@ -12,14 +12,17 @@ import voluptuous as vol
 
 from .const import ART_MESSGERAET, CONF_ART
 from .messgeraet import OPT_PERSON
-from .messgeraet_protokoll import NAME_ANFANG
+from .messgeraet_protokoll import BLUTZUCKER_DIENST, HERSTELLER, NAME_ANFANG
 from .personen import personen
 
 TITEL = "FORA 6 Connect"
 
 
 def erkannt(info: BluetoothServiceInfoBleak) -> bool:
-    return (info.name or "").upper().startswith(NAME_ANFANG)
+    if (info.name or "").upper().startswith(NAME_ANFANG):
+        return True
+    # Beim passiven Empfang fehlt der Name, er steht nur in der Antwort auf eine Nachfrage
+    return info.address.upper().startswith(HERSTELLER) and BLUTZUCKER_DIENST in info.service_uuids
 
 
 class MessgeraetSchritte(ConfigFlow):

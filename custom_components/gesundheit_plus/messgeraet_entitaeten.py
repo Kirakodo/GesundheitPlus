@@ -111,7 +111,8 @@ class StatusSensor(MessgeraetEntity, SensorEntity):
     def extra_state_attributes(self) -> dict[str, Any]:
         g = self.geraet
         return {"adresse": g.adresse, "modell": g.modell, "eintraege_im_geraet": g.anzahl, "fehler": g.fehler,
-                "aufgewacht": g.aufgewacht, "letzte_frames": g.letzte_frames[-40:]}
+                "aufgewacht": g.aufgewacht, "uhr_gestellt": g.uhr_gestellt,
+                "letzte_frames": g.letzte_frames[-40:]}
 
 
 class LesenKnopf(MessgeraetEntity, ButtonEntity):

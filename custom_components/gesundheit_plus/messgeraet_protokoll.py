@@ -1,7 +1,7 @@
 """Protokoll der FORA/TaiDoc-Blutmessgeräte (FORA 6 Connect, GD82 / TD-4183), ohne HA und Bluetooth.
 
 Acht Byte je Nachricht: 51, Befehl, vier Datenbytes, A3 (Anfrage) oder A5 (Antwort), Summe.
-Es werden nur lesende Befehle gebaut. Quellen: siehe NOTICE.md.
+Bis auf das Stellen der Uhr werden nur lesende Befehle gebaut. Quellen: siehe NOTICE.md.
 """
 
 from __future__ import annotations
@@ -12,8 +12,12 @@ from datetime import datetime
 DIENST = "00001523-1212-efde-1523-785feabcd123"
 CHAR = "00001524-1212-efde-1523-785feabcd123"
 NAME_ANFANG = "FORA 6"
+HERSTELLER = "C0:26:DA"  # TaiDoc, Anfang der Bluetooth-Adresse
+BLUTZUCKER_DIENST = "00001808-0000-1000-8000-00805f9b34fb"
 
 WECKEN = 0x22
+UHR = 0x23
+UHR_STELLEN = 0x33
 MODELL = 0x24
 ANZAHL = 0x2B
 ZEIT = 0x25
@@ -71,6 +75,11 @@ def anfrage_eintrag(befehl: int, index: int) -> bytes:
     return anfrage(befehl, index & 0xFF, index >> 8, 0, BENUTZER)
 
 
+def anfrage_uhr_stellen(t: datetime) -> bytes:
+    tag = (t.year - 2000) << 9 | t.month << 5 | t.day
+    return anfrage(UHR_STELLEN, tag & 0xFF, tag >> 8, t.minute, t.hour)
+
+
 def ist_antwort(d: bytes) -> bool:
     return len(d) == 8 and d[0] == 0x51 and d[6] == 0xA5 and sum(d[:7]) & 0xFF == d[7]
 
@@ -94,10 +103,13 @@ class Eintrag:
         return f"{self.zeit:%Y%m%d%H%M}-{self.typ}-{self.kategorie}-{self.roh}"
 
 
-def eintrag(zeit: bytes, wert: bytes) -> Eintrag:
-    tag = zahl(zeit)
+def zeitpunkt(d: bytes) -> datetime:
+    tag = zahl(d)
     try:
-        wann = datetime(2000 + (tag >> 9), (tag >> 5) & 0x0F, tag & 0x1F, zeit[5] & 0x1F, zeit[4] & 0x3F)
+        return datetime(2000 + (tag >> 9), (tag >> 5) & 0x0F, tag & 0x1F, d[5] & 0x1F, d[4] & 0x3F)
     except ValueError as err:
         raise ProtokollFehler("Ungültige Zeit") from err
-    return Eintrag(wann, (wert[5] >> 2) & 0x0F, wert[5] >> 6, zahl(wert))
+
+
+def eintrag(zeit: bytes, wert: bytes) -> Eintrag:
+    return Eintrag(zeitpunkt(zeit), (wert[5] >> 2) & 0x0F, wert[5] >> 6, zahl(wert))
