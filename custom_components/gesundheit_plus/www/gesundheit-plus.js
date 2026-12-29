@@ -313,9 +313,12 @@ function gpSeiteZerlegen(view) {
       const faellig = { type: 'custom:gesundheit-faellig-card', kompakt: true };
       if (quelle.person) faellig.person = quelle.person;
       // Reihenfolge = Reihenfolge am Handy: zuerst, was heute zu tun ist
-      neu.push({ type: 'grid', cards: [faellig, teil('koerperdaten')].concat(cards.filter(function (c) { return c !== koerper; })) },
+      neu.push({ type: 'grid', cards: [faellig, teil('koerperdaten')] },
         { type: 'grid', cards: [teil('koerperkarte', aktionen), teil('region')] },
         { type: 'grid', cards: [teil('vitalwerte'), teil('tagebuch')] });
+      // Übrige Karten (z. B. Knöpfe zu den Bereichen) als Fußzeile über die ganze Breite
+      const fuss = cards.filter(function (c) { return c !== koerper; });
+      if (fuss.length) neu.push({ type: 'grid', column_span: 3, cards: fuss });
     } else if (statistik) {
       const breit = view.max_columns || 3;
       neu.push({ type: 'grid', column_span: breit, cards: [{ type: 'custom:gesundheit-zeitraum-card', gruppen: statistik.gruppen.map(function (g) { return { id: g.id, name: g.name, icon: g.icon }; }), grid_options: { columns: 'full' } }] });
@@ -414,6 +417,8 @@ class GesundheitPlusStrategy {
     views.forEach(function (v) { gpMedizinZerlegen(v, personen); });
     vorn.forEach(gpSeiteZerlegen);
     cfg.views = vorn.concat(Array.isArray(config.ansichten) ? config.ansichten : [], views);
+    // Leiste oben mit Namen statt nur Symbolen
+    cfg.views.forEach(function (v) { if (v.icon && v.title && v.show_icon_and_title === undefined) v.show_icon_and_title = true; });
     return cfg;
   }
 }
