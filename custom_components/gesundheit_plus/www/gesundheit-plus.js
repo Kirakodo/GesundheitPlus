@@ -9,6 +9,12 @@
  *
  * Karten: gesundheit-faellig-card, gesundheit-koerper-card, gesundheit-statistik-card,
  *   gesundheit-statistik-seite, gesundheit-wiegungen-card, gesundheit-blutwerte-card
+ * Bausteine, aus denen die Seiten bestehen (einzeln verschiebbar): gesundheit-koerperkarte-card, -koerperdaten-card,
+ *   -region-card, -tagebuch-card, -vitalwerte-card, -zeitraum-card, -verlauf-card, -zeit-card, -bereich-card, -bedarf-card
+ *
+ * Die Strategie liefert nur fertige Karten. Übernimmt man das Dashboard in Home Assistant ("Kontrolle übernehmen"),
+ * lässt sich jede Karte im normalen Bearbeiten-Modus verschieben. Was sich ändern kann (neues Medikament, neuer
+ * Messwert), steckt deshalb in Karten, die ihren Inhalt selbst holen, und nie fest in der gespeicherten Seite.
  */
 
 // Version und Fingerabdruck stehen in der Adresse; die Zusatzdateien bekommen dieselbe
@@ -20,13 +26,28 @@ const GP_VERSION = GP_ADRESSE.searchParams.get('v') || '';
 const gpBereit = new Promise(function (fertig) {
   (function sehen() { if (window.customElements.get('home-assistant')) fertig(); else setTimeout(sehen, 30); })();
 });
+// Feste Höhe aus dem Bearbeiten-Modus: Was nicht hineinpasst, lässt sich in der Karte scrollen
+function gpHoehe(karte, config) {
+  const fest = typeof ((config || {}).grid_options || {}).rows === 'number';
+  karte.style.height = fest ? '100%' : ''; karte.style.overflow = fest ? 'auto' : '';
+}
+window.gesundheitPlusHoehe = gpHoehe;
+// Karte ohne Inhalt ausblenden; im Bearbeiten-Modus bleibt sie sichtbar, damit man sie verschieben kann
+function gpZeigen(karte, da) {
+  const weg = !da && !karte._edit;
+  if (karte.hidden === weg) return;
+  karte.hidden = weg;
+  karte.dispatchEvent(new CustomEvent('card-visibility-changed', { bubbles: true, composed: true, detail: { value: !weg } }));
+}
 function gpDefinieren(name, klasse) {
+  const setConfig = klasse.prototype.setConfig;
+  if (setConfig && Object.prototype.hasOwnProperty.call(klasse.prototype, 'setConfig')) klasse.prototype.setConfig = function (c) { gpHoehe(this, c); setConfig.call(this, c); };
   gpBereit.then(function () { if (!window.customElements.get(name)) window.customElements.define(name, klasse); });
 }
 gpBereit.then(function () {
   // Der Dosisverlauf stellt das gemeinsame Formular bereit (window.gesundheitPlus), die anderen bauen darauf auf
   import('./gesundheit-verlauf.js' + GP_ADRESSE.search).then(function () {
-    ['einstellungen', 'medikamente', 'plan'].forEach(function (d) { import('./gesundheit-' + d + '.js' + GP_ADRESSE.search); });
+    ['einstellungen', 'medikamente', 'plan', 'bedarf'].forEach(function (d) { import('./gesundheit-' + d + '.js' + GP_ADRESSE.search); });
   });
 });
 // Erster Teil der Adresse: das Dashboard, auf dem die Karte gerade liegt
@@ -71,6 +92,9 @@ function gpPerson(hass, karte, name) {
   return alle.find(function (p) { return hass.user && p.user_id === hass.user.id; }) || alle[0] || { name: '', entitaeten: {} };
 }
 
+// Karte mit "messwert" statt Entität, z. B. blut_ketone: gibt es erst nach der ersten Messung
+function gpMesswert(hass, karte, c) { return c.entity || (c.messwert && gpPerson(hass, karte, c.person).entitaeten[c.messwert]) || ''; }
+
 // Sensoren der Handy-App (Health Connect) am Ende der Entitäts-ID erkennen; der längste Name gewinnt
 const GP_HANDY = ['resting_heart_rate', 'heart_rate_variability', 'heart_rate', 'oxygen_saturation', 'respiratory_rate', 'deep_sleep_duration', 'rem_sleep_duration', 'sleep_duration',
   'daily_steps', 'daily_distance', 'daily_floors', 'total_calories_burned', 'systolic_blood_pressure', 'diastolic_blood_pressure', 'body_fat'].sort(function (a, b) { return b.length - a.length; });
@@ -108,6 +132,7 @@ function gpZeit(iso) {
   const gestern = new Date(heute.getTime() - 86400000);
   const uhr = d.toLocaleTimeString('de-DE', { hour: '2-digit', minute: '2-digit' });
   if (d.toDateString() === heute.toDateString()) return 'heute ' + uhr;
+  if (d.toDateString() === new Date(heute.getTime() + 86400000).toDateString()) return 'morgen ' + uhr;
   if (d.toDateString() === gestern.toDateString()) return 'gestern ' + uhr;
   return d.toLocaleDateString('de-DE', { weekday: 'short', day: '2-digit', month: '2-digit' }) + ' ' + uhr;
 }
@@ -179,6 +204,11 @@ function gpStandardSeiten(hass, personen) {
 
 // Alle Diagramme der Integration von ihren Seiten nehmen und auf der Statistik-Seite sammeln.
 // Das Gewicht steht dort schon in der eigenen Karte und entfällt.
+function gpDiagrammKarte(view, c) {
+  const p = (gpQuellenStand || []).find(function (x) { return x.name === view.title || (x.koerper_seite || '').split('/').pop() === view.path; });
+  if (!p || !c.title) return c;
+  return { type: 'custom:gesundheit-bereich-card', person: p.name, seite: view.icon === 'mdi:pill' ? 'medikamente' : 'koerper', diagramm: c.title };
+}
 function gpDiagrammeUmziehen(views, ziel, doppelt) {
   const cards = [];
   views.forEach(function (view) {
@@ -186,7 +216,7 @@ function gpDiagrammeUmziehen(views, ziel, doppelt) {
     view.sections = view.sections.filter(function (sec) {
       const weg = (sec.cards || []).filter(function (c) { return c.type === 'statistics-graph' || c.type === 'history-graph'; });
       if (!weg.length) return true;
-      weg.forEach(function (c) { const t = JSON.stringify(c.entities); if (!/_(gewicht|bmi)"/.test(t) && !doppelt.some(function (id) { return t.indexOf('"' + id + '"') >= 0; })) cards.push(c); });
+      weg.forEach(function (c) { const t = JSON.stringify(c.entities); if (!/_(gewicht|bmi)"/.test(t) && !doppelt.some(function (id) { return t.indexOf('"' + id + '"') >= 0; })) cards.push(gpDiagrammKarte(view, c)); });
       sec.cards = sec.cards.filter(function (c) { return weg.indexOf(c) < 0; });
       return sec.cards.some(function (c) { return c.type !== 'heading' && c.type !== 'markdown'; });
     });
@@ -195,7 +225,8 @@ function gpDiagrammeUmziehen(views, ziel, doppelt) {
     (sec.cards || []).forEach(function (c) {
       if (c.type !== 'custom:gesundheit-statistik-seite') return;
       const g = (c.gruppen || []).find(function (x) { return x.id === 'medikamente'; });
-      if (g) g.zusatz = (g.zusatz || []).concat(cards);
+      const da = (c.gruppen || []).reduce(function (l, x) { return l.concat((x.karten || []).map(function (k) { return k.title || k.name; })); }, []);
+      if (g) g.zusatz = (g.zusatz || []).concat(cards.filter(function (k) { return da.indexOf(k.diagramm || k.title) < 0; }));
     });
   });
 }
@@ -224,9 +255,9 @@ function gpBlutErgaenzen(hass, vorn, personen) {
   mit.forEach(function (p) {
     GP_BLUT.forEach(function (b) {
       const id = p.entitaeten['blut_' + b[0]];
-      if (!id) return;
-      ids.push(id);
-      karten.push(Object.assign({ entity: id, title: b[1] + (einer ? '' : ' (' + p.name + ')'), quelle: 'blutwerte', feld: b[0], person: p.name }, b[0] === 'blood_glucose' ? { zonen: 'blutzucker' } : {}));
+      if (id) ids.push(id);
+      // Auch noch nie Gemessenes: Die Karte bleibt unsichtbar, bis es Werte gibt
+      karten.push(Object.assign({ messwert: 'blut_' + b[0], title: b[1] + (einer ? '' : ' (' + p.name + ')'), quelle: 'blutwerte', feld: b[0], person: p.name }, b[0] === 'blood_glucose' ? { zonen: 'blutzucker' } : {}));
     });
   });
   let statistik = '';
@@ -249,11 +280,10 @@ function gpBlutErgaenzen(hass, vorn, personen) {
     const kachel = function (id, name, extra) { return Object.assign({ type: 'tile', entity: id, name: name, grid_options: { columns: 6 } }, extra || {}); };
     const werte = [{ type: 'heading', heading: 'Blutwerte' + von, icon: 'mdi:water' }];
     GP_BLUT.forEach(function (b) {
-      const zucker = b[0] === 'blood_glucose' ? { type: 'custom:gesundheit-blutzucker-card' } : {};
-      if (e['blut_' + b[0]]) werte.push(kachel(e['blut_' + b[0]], b[1], zucker));
-      if (b[0] === 'blood_glucose' && e.blut_schnitt) werte.push(kachel(e.blut_schnitt, 'Blutzucker, 7 Tage', zucker));
+      const wert = function (messwert, name) { return { type: 'custom:gesundheit-blutzucker-card', person: p.name, messwert: messwert, name: name, grid_options: { columns: 6 } }; };
+      werte.push(wert('blut_' + b[0], b[1]));
+      if (b[0] === 'blood_glucose') werte.push(wert('blut_schnitt', 'Blutzucker, 7 Tage'));
     });
-    if (werte.length === 1) werte.push({ type: 'markdown', content: 'Noch keine Messung. Nach dem ersten Messen erscheinen die Werte hier.' });
     if (statistik) werte.push(link('Verlauf ansehen', 'mdi:chart-line', gpBasis() + statistik));
     sections.push({ type: 'grid', cards: werte });
     if (e.messgeraet_lesen) sections.push({ type: 'grid', cards: [{ type: 'heading', heading: 'Messungen' + von, icon: 'mdi:format-list-bulleted' },
@@ -267,6 +297,61 @@ function gpBlutErgaenzen(hass, vorn, personen) {
   });
   vorn.push({ title: 'Blutwerte', path: 'blutwerte', icon: 'mdi:water', type: 'sections', max_columns: 3, sections: sections });
   return ids;
+}
+
+// Alles in Bausteine zerlegen, damit im Bearbeiten-Modus jede Karte einzeln verschiebbar ist
+function gpSeiteZerlegen(view) {
+  if (!Array.isArray(view.sections)) return;
+  const neu = [];
+  view.sections.forEach(function (sec) {
+    const cards = sec.cards || [], koerper = cards.find(function (c) { return c.type === 'custom:gesundheit-koerper-card'; }), statistik = cards.find(function (c) { return c.type === 'custom:gesundheit-statistik-seite'; });
+    if (koerper) {
+      view.max_columns = 3;
+      const quelle = {}, aktionen = {};
+      Object.keys(koerper).forEach(function (k) { if (GP_REGIONEN[k]) aktionen[k] = koerper[k]; else if (['type', 'title', 'grid_options'].indexOf(k) < 0) quelle[k] = koerper[k]; });
+      const teil = function (name, extra) { return Object.assign({ type: 'custom:gesundheit-' + name + '-card' }, quelle, extra || {}); };
+      const faellig = { type: 'custom:gesundheit-faellig-card', kompakt: true };
+      if (quelle.person) faellig.person = quelle.person;
+      // Reihenfolge = Reihenfolge am Handy: zuerst, was heute zu tun ist
+      neu.push({ type: 'grid', cards: [faellig, teil('koerperdaten')] },
+        { type: 'grid', cards: [teil('koerperkarte', aktionen), teil('region')] },
+        { type: 'grid', cards: [teil('vitalwerte'), teil('tagebuch')] });
+      // Übrige Karten (z. B. Knöpfe zu den Bereichen) als Fußzeile über die ganze Breite
+      const fuss = cards.filter(function (c) { return c !== koerper; });
+      if (fuss.length) neu.push({ type: 'grid', column_span: 3, cards: fuss });
+    } else if (statistik) {
+      const breit = view.max_columns || 3;
+      neu.push({ type: 'grid', column_span: breit, cards: [{ type: 'custom:gesundheit-zeitraum-card', gruppen: statistik.gruppen.map(function (g) { return { id: g.id, name: g.name, icon: g.icon }; }), grid_options: { columns: 'full' } }] });
+      statistik.gruppen.forEach(function (g) {
+        const inhalt = (g.eigene || []).map(function (k) { return { type: 'custom:gesundheit-zeit-card', gruppe: g.id, karte: k, grid_options: { columns: 'full' } }; })
+          .concat((g.karten || []).map(function (k) { return Object.assign({ type: 'custom:gesundheit-verlauf-card', gruppe: g.id }, k); }), g.zusatz || []);
+        if (inhalt.length) neu.push({ type: 'grid', column_span: breit, cards: [{ type: 'heading', heading: g.name, icon: g.icon }].concat(inhalt) });
+      });
+      const rest = cards.filter(function (c) { return c !== statistik; });
+      if (rest.length) neu.push(Object.assign({}, sec, { cards: rest }));
+    } else neu.push(sec);
+  });
+  view.sections = neu;
+}
+// Seiten "Medikamente" und "Körper" der Integration: je Bereich eine Karte, die ihren Inhalt selbst holt
+function gpUeberschrift(sec) { const h = (sec.cards || []).find(function (c) { return c.type === 'heading'; }); return h ? h.heading : ''; }
+function gpMedizinZerlegen(view, personen) {
+  const seite = view.icon === 'mdi:pill' ? 'medikamente' : view.icon === 'mdi:heart-pulse' ? 'koerper' : '';
+  if (!seite || !Array.isArray(view.sections)) return;
+  const person = personen.find(function (p) { return seite === 'medikamente' ? p.name === view.title : (p.koerper_seite || '').split('/').pop() === view.path; });
+  if (!person) return;
+  const namen = [];
+  view.sections = view.sections.map(function (sec) {
+    const name = gpUeberschrift(sec), typ = function (t) { return sec.cards.some(function (c) { return c.type === t; }); };
+    if (!name || typ('calendar')) return sec;
+    if (sec.cards[0].icon === 'mdi:pill-multiple') return { type: 'grid', cards: [{ type: 'custom:gesundheit-bedarf-card', person: person.name }] };
+    namen.push(name);
+    const karte = { type: 'custom:gesundheit-bereich-card', person: person.name, seite: seite, bereich: name };
+    if (sec.column_span > 1) karte.grid_options = { columns: 'full' };
+    return Object.assign({ type: 'grid' }, sec.column_span ? { column_span: sec.column_span } : {}, { cards: [karte] });
+  });
+  // Kommt später ein Messwert dazu, erscheint er hier
+  if (seite === 'koerper') view.sections.push({ type: 'grid', cards: [{ type: 'custom:gesundheit-bereich-card', person: person.name, seite: seite, ohne: namen }] });
 }
 
 class GesundheitPlusStrategy {
@@ -295,7 +380,7 @@ class GesundheitPlusStrategy {
       if (!Array.isArray(view.sections)) return;
       if (/-(verwalten|manage)$/.test(view.path || '')) {
         view.title = view.title.replace('Verwalten', 'Einstellungen');
-        view.sections = [{ type: 'grid', column_span: 3, cards: [{ type: 'custom:gesundheit-einstellungen', index: nr++, grid_options: { columns: 'full' } }] }];
+        view.sections = [{ type: 'grid', column_span: 3, cards: [{ type: 'custom:gesundheit-einstellungen', person: personen.length > nr ? personen[nr++].name : '', grid_options: { columns: 'full' } }] }];
         return;
       }
       // Der Abschnitt "Jetzt einnehmen" hängt an der Entität "Medikament fällig" der Person
@@ -329,7 +414,11 @@ class GesundheitPlusStrategy {
       views.push({ title: personen.length > 1 ? 'Medikationsplan (' + p.name + ')' : 'Medikationsplan', path: gpPlanPfad(p.id, personen.length), icon: 'mdi:file-document-outline', type: 'sections', max_columns: 3,
         sections: [{ type: 'grid', column_span: 3, cards: [{ type: 'custom:gesundheit-plan-card', person: p.id, grid_options: { columns: 'full' } }] }] });
     });
+    views.forEach(function (v) { gpMedizinZerlegen(v, personen); });
+    vorn.forEach(gpSeiteZerlegen);
     cfg.views = vorn.concat(Array.isArray(config.ansichten) ? config.ansichten : [], views);
+    // Leiste oben mit Namen statt nur Symbolen
+    cfg.views.forEach(function (v) { if (v.icon && v.title && v.show_icon_and_title === undefined) v.show_icon_and_title = true; });
     return cfg;
   }
 }
@@ -350,6 +439,10 @@ class GesundheitFaelligCard extends HTMLElement {
     this._sig = '';
   }
 
+  static getConfigForm() {
+    return { schema: [{ name: 'person', selector: { text: {} } }, { name: 'kompakt', selector: { boolean: {} } }],
+      computeLabel: function (s) { return { person: 'Person (leer = angemeldete)', kompakt: 'Nur Fälliges und Verpasstes zeigen' }[s.name]; } };
+  }
   getCardSize() { return 4; }
   getGridOptions() { return { columns: 12, min_columns: 6 }; }
   connectedCallback() { this._neu = () => this._historie(); window.addEventListener('gesundheit-dosis', this._neu); }
@@ -368,11 +461,13 @@ class GesundheitFaelligCard extends HTMLElement {
     }
   }
 
+  _person() { return this._config.person || gpPerson(this._hass, this).name; }
+  quellenNeu() { this._histZeit = 0; if (this._hass) this.hass = this._hass; }
   _meds() {
     const hass = this._hass;
-    const person = this._config.person;
     const out = [];
     if (!hass) return out;
+    const person = this._person();
     Object.keys(hass.states).forEach(function (eid) {
       // Nicht am Namen festmachen: bei gleichnamigen Medikamenten hängt HA _2, _3 … an.
       if (eid.indexOf('sensor.') !== 0) return;
@@ -415,7 +510,7 @@ class GesundheitFaelligCard extends HTMLElement {
         type: 'call_service', domain: 'gesundheit_plus', service: 'get_history',
         service_data: { start: start, status: 'missed' }, return_response: true
       });
-      const person = this._config.person;
+      const person = this._person();
       const liste = [];
       ((r && r.response && r.response.people) || []).forEach(function (p) {
         if (person && p.person !== person) return;
@@ -424,6 +519,9 @@ class GesundheitFaelligCard extends HTMLElement {
       liste.sort(function (x, y) { return x.scheduled < y.scheduled ? 1 : -1; });
       this._verpasst = liste;
       const v = await this._hass.callWS({ type: 'call_service', domain: 'gesundheit_plus', service: 'dosis_verlauf', service_data: {}, return_response: true });
+      const e = await gpDienst(this._hass, 'einstellungen'), n = e.response.personen.filter(function (p) { return !person || p.name === person; }).reduce(function (l, p) { return l.concat(p.medikamente); }, [])
+        .filter(function (m) { return m.aktiv && m.naechste; }).sort(function (a, b) { return a.naechste.localeCompare(b.naechste); });
+      this._naechste = n.length ? { zeit: n[0].naechste, namen: n.filter(function (m) { return m.naechste === n[0].naechste; }).map(function (m) { return m.name; }) } : null;
       this._phasen = {}; this._medis = {};
       v.response.medis.forEach((m) => { this._medis[m.name] = m; this._phasen[m.name] = m.phasen.find(function (p) { return p.id === m.gilt; }); });
     } catch (e) {
@@ -548,6 +646,8 @@ class GesundheitFaelligCard extends HTMLElement {
     if (this._busy) h += '<div class="leer">Wird eingetragen …</div>';
     if (!faellig.length) {
       h += '<div class="leer">Gerade ist nichts fällig.</div>';
+      const n = this._naechste;
+      if (n && new Date(n.zeit) > new Date()) h += '<div class="naechste"><b>' + gpEsc(gpZeit(n.zeit)) + '</b> ' + gpEsc(n.namen.join(', ')) + '</div>';
     } else {
       if (faellig.length > 1) {
         if (offen['*'] === 'alle_nehmen') {
@@ -633,6 +733,7 @@ class GesundheitFaelligCard extends HTMLElement {
       + '.kopf{display:flex;align-items:center;gap:8px;font-size:1.1em;font-weight:500;margin:8px 0 4px}'
       + '.kopf ha-icon{color:var(--primary-color)}'
       + '.leer{color:var(--secondary-text-color);padding:4px 0 8px}'
+      + '.naechste{border-top:1px solid var(--divider-color);padding-top:10px}'
       + '.med{border-top:1px solid var(--divider-color);padding:10px 0}'
       + '.dosis{color:var(--secondary-text-color)}'
       + '.stoff{color:var(--secondary-text-color);font-size:.9em}.info{color:var(--secondary-text-color);font-size:.9em;margin-top:2px}'
@@ -723,6 +824,13 @@ const GP_WAAGE = ['koerperfett', 'wasser', 'muskel', 'knochen', 'viszeral', 'gru
 const GP_FORM_LABEL = { title: 'Überschrift', person: 'Person (leer = angemeldete)', handy: 'Anfang der Handy-Sensoren (leer = automatisch), z. B. sensor.mein_handy_', beschwerden: 'Helfer für Schmerzwerte (input_text)', gewicht: 'Gewicht', groesse: 'Körpergröße', bmi: 'BMI',
   koerperfett: 'Körperfett (Waage)', wasser: 'Körperwasser (Waage)', muskel: 'Muskelmasse (Waage)', knochen: 'Knochenmasse (Waage)', viszeral: 'Viszeralfett (Waage)', grundumsatz: 'Grundumsatz (Waage)', waage_zeit: 'Letzte Wiegung (Waage)', tap_action: 'Aktion beim Tippen (leer = Region anzeigen)', hold_action: 'Aktion beim Gedrückthalten' };
 
+// Auswahl (Region, Tag) und Tagebuch je Person: Körperkarte, Region und Tagebuch sind eigene Karten und gehören zusammen
+const gpWahl = {}, gpKoerper = new Set();
+function gpWahlVon(p) {
+  const k = p.id || p.name || '';
+  return gpWahl[k] || (gpWahl[k] = { sel: 'brust', tag: null, alle: false, tb: null, tbStand: '', tbLaedt: false });
+}
+
 class GesundheitKoerperCard extends HTMLElement {
   static getConfigForm() {
     const schema = [
@@ -746,26 +854,31 @@ class GesundheitKoerperCard extends HTMLElement {
   setConfig(config) {
     this._config = config || {};
     this._sig = '';
-    this._sel = this._sel || 'brust';
-    this._tag = this._tag || null;   // angesehener früherer Tag im Schmerz-Tagebuch
-    this._alle = !!this._alle;
+    this._html = '';
     // Fällig-Karte als einzige Instanz; wird nach jedem Neuzeichnen wieder eingehängt
-    this._faellig = this._faellig || document.createElement('gesundheit-faellig-card');
+    if (!this.constructor.TEIL) this._faellig = this._faellig || document.createElement('gesundheit-faellig-card');
     if (this._hass) this.hass = this._hass;
   }
   set hass(hass) {
     this._hass = hass;
     this._p = gpPerson(hass, this, this._config.person);
-    if (this._faelligFuer !== this._p.name) {
-      this._faelligFuer = this._p.name;
-      this._faellig.setConfig({ type: 'custom:gesundheit-faellig-card', person: this._p.name });
+    this._w = gpWahlVon(this._p);
+    if (this._faellig) {
+      if (this._faelligFuer !== this._p.name) {
+        this._faelligFuer = this._p.name;
+        this._faellig.setConfig({ type: 'custom:gesundheit-faellig-card', person: this._p.name });
+      }
+      this._faellig.hass = hass;
     }
-    this._faellig.hass = hass;
     this._tbLaden();
     this._render();
   }
-  getCardSize() { return 20; }
-  getGridOptions() { return { columns: 'full' }; }
+  getCardSize() { return this.constructor.TEIL ? 6 : 20; }
+  getGridOptions() { return this.constructor.TEIL ? { columns: 12, min_columns: 6 } : { columns: 'full' }; }
+  connectedCallback() { gpKoerper.add(this); if (this._hass) this._render(); }
+  disconnectedCallback() { gpKoerper.delete(this); }
+  // Auswahl geändert: alle Karten derselben Person zeichnen
+  _alleNeu() { const w = this._w; gpKoerper.forEach(function (k) { if (k._w === w) { k._sig = ''; k._render(); } }); }
 
   quellenNeu() { if (this._hass) this.hass = this._hass; }
   _quelle(k) { return this._config[k] || this._p.entitaeten[k] || ''; }
@@ -799,7 +912,7 @@ class GesundheitKoerperCard extends HTMLElement {
     try {
       const r = await gpDienst(this._hass, 'schmerz_eintraege', { person: this._p.id });
       this._tb = (r.response && r.response.eintraege) || [];
-      this._tbStand = stand; this._sig = ''; this._render();
+      this._tbStand = stand; this._tbLaedt = false; this._alleNeu();
     } catch (e) { this._tbStand = stand; }
     finally { this._tbLaedt = false; }
   }
@@ -849,8 +962,11 @@ class GesundheitKoerperCard extends HTMLElement {
   }
 
   _render() {
-    if (!this._hass || !this._config) return;
-    const hass = this._hass, self = this;
+    if (!this._hass || !this._config || !this._w) return;
+    // Nicht in eine angefangene Notiz hinein neu zeichnen
+    const aktiv = this.shadowRoot && this.shadowRoot.activeElement;
+    if (aktiv && aktiv.tagName === 'TEXTAREA' && aktiv.value !== aktiv.defaultValue) { this._sig = ''; return; }
+    const hass = this._hass, self = this, teil = this.constructor.TEIL;
     const schmerz = this._schmerz();
     const sig = JSON.stringify([this._config, this._sel, schmerz, this._tag, this._alle, this._tb, this._tbAttr(),
       ['gewicht', 'gewicht_7_tage', 'groesse', 'bmi', 'bmi_kategorie'].concat(GP_WAAGE, 'blut_schnitt', GP_BLUT.reduce(function (l, b) { return l.concat('blut_' + b[0], 'blut_' + b[0] + '_zeit'); }, [])).map(function (k) { return self._text(self._quelle(k)); }),
@@ -933,19 +1049,20 @@ class GesundheitKoerperCard extends HTMLElement {
         const v = e.werte[sel] || 0; const h = Math.max(2, v * 5);
         return '<rect x="' + x + '" y="' + (54 - h) + '" width="8" height="' + h + '" rx="2" class="b l' + gpStufeVon(v) + (t === self._tag ? ' an' : '') + '" data-tag="' + t + '"><title>' + gpTag(t) + ': ' + v + '/10</title></rect>';
       }).join('');
-      const liste = (this._tb || []).slice(0, this._alle ? 100000 : 14).map(function (e) {
+      const kurz = teil ? 7 : 14;
+      const liste = (this._tb || []).slice(0, this._alle ? 100000 : kurz).map(function (e) {
         const chips = Object.keys(e.werte).sort(function (a, b) { return e.werte[b] - e.werte[a]; }).map(function (k) {
           return '<span class="chip l' + gpStufeVon(e.werte[k]) + '">' + gpEsc((GP_REGIONEN[k] || { name: k }).name) + ' <b>' + e.werte[k] + '</b></span>';
         }).join('') || '<span class="chip l0">schmerzfrei</span>';
         return '<button class="tbtag' + (e.datum === self._tag ? ' an' : '') + '" data-tag="' + e.datum + '"><span class="tbd">' + gpTag(e.datum) + (e.datum === heuteIso ? ' · heute' : '') + '</span>'
           + '<span class="tbc">' + chips + '</span>' + (e.notiz ? '<span class="tbn">' + gpEsc(e.notiz) + '</span>' : '') + '</button>';
       }).join('');
-      const mehr = (this._tb || []).length > 14 ? '<button class="tbmehr" data-tb="alle">' + (this._alle ? 'Weniger anzeigen' : 'Alle ' + this._tb.length + ' Tage anzeigen') + '</button>' : '';
+      const mehr = (this._tb || []).length > kurz ? '<button class="tbmehr" data-tb="alle">' + (this._alle ? 'Weniger anzeigen' : 'Alle ' + this._tb.length + ' Tage anzeigen') + '</button>' : '';
       tbBox = '<ha-card class="box"><h2>SCHMERZ-TAGEBUCH</h2>'
         + '<div class="tbreg">' + gpEsc(GP_REGIONEN[sel].name) + ' · letzte 30 Tage</div>'
         + '<svg class="tbchart" viewBox="0 0 300 56" preserveAspectRatio="none" role="img" aria-label="Schmerzverlauf ' + gpEsc(GP_REGIONEN[sel].name) + '">' + balken + '</svg>'
         + '<div class="tbachse"><span>' + gpTag(tage[0]) + '</span><span>heute</span></div>'
-        + '<div class="tbliste">' + (liste || '<p class="note">Noch keine Einträge. Tippe links eine Körperstelle an und stelle die Stärke ein.</p>') + '</div>' + mehr
+        + '<div class="tbliste">' + (liste || '<p class="note">Noch keine Einträge. Tippe auf der Körperkarte eine Körperstelle an und stelle die Stärke ein.</p>') + '</div>' + mehr
         + '<p class="note" style="margin-top:8px">Tippe einen Tag an, um ihn auf der Körperkarte zu sehen oder nachträglich zu ändern.</p></ha-card>';
     }
 
@@ -958,21 +1075,28 @@ class GesundheitKoerperCard extends HTMLElement {
       + vt('Sauerstoff (SpO₂)', 'oxygen_saturation') + vt('Schlaf', 'sleep_duration')
       + vt('Schritte', 'daily_steps', 'Ziel 10.000', schritte === null ? null : schritte / 10000) + vt('Kalorien', 'total_calories_burned');
 
+    const kasten = function (name, inhalt, extra) { return '<ha-card class="box"' + (extra || '') + '><h2>' + name + '</h2>' + inhalt + '</ha-card>'; };
+    const teile = {
+      karte: kasten('KÖRPERKARTE', '<div class="bodywrap">'
+        + (this._tag ? '<div class="tbbanner">📅 ' + gpTag(this._tag) + ' <button data-tb="heute">Heute</button></div>' : '')
+        + '<svg class="body" viewBox="0 0 240 516" role="group" aria-label="Menschlicher Körper, Vorderansicht">' + koerper + '</svg>'
+        + '<div class="legend"><span><b style="color:var(--ok)">✓</b> Unauffällig</span><span><b style="color:var(--warn)">!</b> Beobachten</span><span><b style="color:var(--bad)">▲</b> Beschwerden</span></div>'
+        + '<div class="hint">Ansicht von vorn · „rechts“ = rechte Körperseite</div></div>'),
+      daten: kasten('KÖRPERDATEN', '<div class="kpis">' + koerperdaten + '</div>'),
+      region: kasten('AUSGEWÄHLTE REGION', '<div class="rhead"><h3>' + gpEsc(reg.name) + '</h3><span class="badge l' + st + '"><span>' + GP_ZEICHEN[st] + '</span>' + GP_STUFE[st] + '</span></div>'
+        + '<div class="vals">' + werte + '</div>' + regler + tbStatus + '<p class="note">' + gpEsc(notiz) + '</p>', ' aria-live="polite"'),
+      tagebuch: tbBox,
+      vital: kasten(teil ? 'VITALWERTE' : 'WEITERE VITALWERTE', '<div class="kpis">' + vital + '</div>')
+    };
     const titel = this._config.title ? '<h1>' + gpEsc(this._config.title) + '</h1>' : '';
-    this.shadowRoot.innerHTML = '<style>' + GP_DASH_CSS + '</style>' + titel + '<div class="grid">'
-      + '<ha-card class="box"><h2>KÖRPERKARTE</h2><div class="bodywrap">'
-      + (this._tag ? '<div class="tbbanner">📅 ' + gpTag(this._tag) + ' <button data-tb="heute">Heute</button></div>' : '')
-      + '<svg class="body" viewBox="0 0 240 516" role="group" aria-label="Menschlicher Körper, Vorderansicht">' + koerper + '</svg>'
-      + '<div class="legend"><span><b style="color:var(--ok)">✓</b> Unauffällig</span><span><b style="color:var(--warn)">!</b> Beobachten</span><span><b style="color:var(--bad)">▲</b> Beschwerden</span></div>'
-      + '<div class="hint">Ansicht von vorn · „rechts“ = rechte Körperseite</div></div></ha-card>'
-      + '<div class="right">'
-      + '<ha-card class="box"><h2>KÖRPERDATEN</h2><div class="kpis">' + koerperdaten + '</div></ha-card>'
-      + '<div class="med"></div>'
-      + '<ha-card class="box" aria-live="polite"><h2>AUSGEWÄHLTE REGION</h2>'
-      + '<div class="rhead"><h3>' + gpEsc(reg.name) + '</h3><span class="badge l' + st + '"><span>' + GP_ZEICHEN[st] + '</span>' + GP_STUFE[st] + '</span></div>'
-      + '<div class="vals">' + werte + '</div>' + regler + tbStatus + '<p class="note">' + gpEsc(notiz) + '</p></ha-card>' + tbBox
-      + '<ha-card class="box"><h2>WEITERE VITALWERTE</h2><div class="kpis">' + vital + '</div></ha-card>'
-      + '</div></div>';
+    if (teil) {
+      const html = teile[teil] || kasten('SCHMERZ-TAGEBUCH', '<p class="note">Das Schmerz-Tagebuch ist ausgeschaltet.</p>');
+      gpZeigen(this, !!teile[teil]);
+      if (titel + html !== this._html) { this._html = titel + html; this.shadowRoot.innerHTML = '<style>' + GP_DASH_CSS + GP_TEIL_CSS + '</style>' + titel + html; }
+      return;
+    }
+    this.shadowRoot.innerHTML = '<style>' + GP_DASH_CSS + '</style>' + titel + '<div class="grid">' + teile.karte
+      + '<div class="right">' + teile.daten + '<div class="med"></div>' + teile.region + teile.tagebuch + teile.vital + '</div></div>';
     this.shadowRoot.querySelector('.med').replaceWith(this._faellig);
   }
 
@@ -985,9 +1109,9 @@ class GesundheitKoerperCard extends HTMLElement {
   _aktion(id, art) {
     const c = this._config[id] || {};
     const a = c[art + '_action'];
-    if (art === 'tap' && (!a || a.action === 'none')) { this._sel = id; this._render(); return; }
+    if (art === 'tap' && (!a || a.action === 'none')) { this._sel = id; this._alleNeu(); return; }
     if (!a || a.action === 'none') return;
-    this._sel = id;
+    this._sel = id; this._alleNeu();
     this.dispatchEvent(new CustomEvent('hass-action', { bubbles: true, composed: true,
       detail: { config: { tap_action: c.tap_action, hold_action: c.hold_action }, action: art } }));
   }
@@ -1039,10 +1163,10 @@ class GesundheitKoerperCard extends HTMLElement {
       const id = region(ev);
       if (id) { if (!gehalten) self._aktion(id, 'tap'); return; }
       const tagEl = ev.composedPath().find(function (n) { return n.dataset && n.dataset.tag; });
-      if (tagEl) { self._tag = tagEl.dataset.tag === self._heuteIso() ? null : tagEl.dataset.tag; self._render(); return; }
+      if (tagEl) { self._tag = tagEl.dataset.tag === self._heuteIso() ? null : tagEl.dataset.tag; self._alleNeu(); return; }
       const b = ev.target.closest('button'); if (!b || b.disabled) return;
-      if (b.dataset.tb === 'heute') { self._tag = null; self._render(); }
-      if (b.dataset.tb === 'alle') { self._alle = !self._alle; self._render(); }
+      if (b.dataset.tb === 'heute') { self._tag = null; self._alleNeu(); }
+      if (b.dataset.tb === 'alle') { self._alle = !self._alle; self._alleNeu(); }
       if (b.dataset.tb === 'wie') self._tbSpeichern(Object.assign({}, self._tbAttr().werte || {}));
       if (b.dataset.tb === 'frei') self._tbSpeichern({});
     });
@@ -1060,7 +1184,28 @@ class GesundheitKoerperCard extends HTMLElement {
     });
   }
 }
+Object.keys({ sel: 1, tag: 1, alle: 1, tb: 1, tbStand: 1, tbLaedt: 1 }).forEach(function (n) {
+  Object.defineProperty(GesundheitKoerperCard.prototype, '_' + n, { get: function () { return this._w[n]; }, set: function (v) { this._w[n] = v; } });
+});
 gpDefinieren('gesundheit-koerper-card', GesundheitKoerperCard);
+// Dieselben Bereiche einzeln, zum freien Anordnen
+[['koerperkarte', 'karte'], ['koerperdaten', 'daten'], ['region', 'region'], ['tagebuch', 'tagebuch'], ['vitalwerte', 'vital']].forEach(function (t) {
+  const klasse = class extends GesundheitKoerperCard {
+    static getConfigForm() {
+      const f = GesundheitKoerperCard.getConfigForm();
+      if (t[1] !== 'karte') f.schema = f.schema.filter(function (x) { return !GP_REGIONEN[x.name]; });
+      return f;
+    }
+    static getStubConfig() { return {}; }
+    set preview(v) { this._edit = !!v; if (this._hass) this._render(); }
+  };
+  klasse.TEIL = t[1];
+  klasse.prototype.connectedWhileHidden = true;
+  gpDefinieren('gesundheit-' + t[0] + '-card', klasse);
+});
+// Schmale Spalten: kleinere Kacheln, die Körperkarte füllt am Handy nicht den ganzen Bildschirm
+const GP_TEIL_CSS = 'ha-card.box{height:100%;box-sizing:border-box}.kpis{grid-template-columns:repeat(auto-fill,minmax(112px,1fr));gap:8px}.kpi{padding:9px 10px}.kpi .val{font-size:20px;white-space:nowrap}.kpi .lab{white-space:nowrap;overflow:hidden;text-overflow:ellipsis}'
+  + 'svg.body{max-height:440px}.vals{grid-template-columns:repeat(auto-fill,minmax(112px,1fr));gap:8px}';
 
 const GP_DASH_CSS = ''
   + ':host{display:block;container-type:inline-size;--ok:var(--success-color,#43a047);--warn:var(--warning-color,#ffa600);--bad:var(--error-color,#db4437);'
@@ -1596,7 +1741,8 @@ class GesundheitStatistikSeite extends HTMLElement {
           self._eigene.push(k); s.querySelector('.eigene').appendChild(k);
         });
       });
-      const karten = (g.karten || []).map(function (k) {
+      const karten = (g.karten || []).filter(function (k) { return !k.messwert || gpMesswert(self._hass, self, k); }).map(function (k) {
+        if (k.messwert) k = Object.assign({}, k, { entity: gpMesswert(self._hass, self, k) });
         const huelle = document.createElement('div'), karte = document.createElement('gesundheit-statistik-card');
         const e = { cfg: Object.assign({}, k), huelle: huelle, karte: karte, id: k.entity };
         if (k.uebungen) {
@@ -1707,6 +1853,262 @@ class GesundheitStatistikSeite extends HTMLElement {
   }
 }
 gpDefinieren('gesundheit-statistik-seite', GesundheitStatistikSeite);
+
+/* ------------------------------------------------------------------ Verläufe als einzelne Karten */
+// Alle Karten einer Seite folgen demselben Zeitraum (gesundheit-zeitraum-card) und laden mit einem gemeinsamen Abruf.
+const gpLies = function (k) { try { return JSON.parse(localStorage.getItem(k) || 'null'); } catch (e) { return null; } };
+const gpMerke = function (k, v) { try { localStorage.setItem(k, JSON.stringify(v)); } catch (e) { /* privates Fenster */ } };
+const GP_ZEITEN = [7, 30, 90, 365, 0];
+const gpZeit_ = { tage: GP_ZEITEN.indexOf(gpLies('gp-seite-zeit')) >= 0 ? gpLies('gp-seite-zeit') : 30, karten: new Set(), leisten: new Set() };
+function gpZeitSetzen(t) {
+  gpZeit_.tage = t; gpMerke('gp-seite-zeit', t);
+  gpZeit_.karten.forEach(function (k) { k.zeitraum(t); });
+  gpLeistenNeu();
+}
+let gpLeistenWarte = null;
+function gpLeistenNeu() { clearTimeout(gpLeistenWarte); gpLeistenWarte = setTimeout(function () { gpZeit_.leisten.forEach(function (l) { l.zeichnen(); }); }, 80); }
+
+let gpStapel = null;
+// Liefert { meta, zeilen, alle }; Aufrufe derselben Zehntelsekunde werden zusammengefasst
+function gpStatistik(hass, id, tage, cfg) {
+  if (!gpStapel || gpStapel.tage !== tage) {
+    const st = gpStapel = { tage: tage, ids: new Set(), merk: {} };
+    const start = tage ? new Date() : new Date(2000, 0, 1);
+    if (tage) { start.setHours(0, 0, 0, 0); start.setDate(start.getDate() - tage + 1); }
+    st.start = start;
+    st.fertig = new Promise(function (r) { setTimeout(r, 100); }).then(async function () {
+      if (gpStapel === st) gpStapel = null;
+      const alle = await hass.callWS({ type: 'recorder/list_statistic_ids' }), meta = {};
+      alle.forEach(function (m) { meta[m.statistic_id] = m; });
+      const ids = Array.from(st.ids).filter(function (i) { return meta[i]; });
+      const r = ids.length ? await hass.callWS({ type: 'recorder/statistics_during_period', start_time: start.toISOString(), period: 'day', statistic_ids: ids, types: ['min', 'mean', 'max', 'change'] }) : {};
+      return { alle: alle, meta: meta, r: r };
+    });
+  }
+  const st = gpStapel, einmal = function (k, f) { return st.merk[k] || (st.merk[k] = f()); };
+  if (id) st.ids.add(id);
+  const person = cfg.quelle ? gpPerson(hass, null, cfg.person).id : '';
+  return st.fertig.then(async function (d) {
+    let zeilen = d.r[id] || [];
+    try {
+      if (cfg.quelle === 'schmerz_tagebuch') {
+        const s = await einmal('schmerz' + person, function () { return gpDienst(hass, 'schmerz_eintraege', { person: person }); });
+        zeilen = ((s.response && s.response.eintraege) || []).map(function (e) { return { start: new Date(e.datum + 'T00:00:00').getTime(), max: Math.max.apply(null, [0].concat(Object.values(e.werte || {}).map(Number))) }; })
+          .filter(function (z) { return z.start >= st.start.getTime(); }).sort(function (a, b) { return a.start - b.start; });
+      } else if (cfg.quelle === 'blutwerte') {
+        const s = await einmal('blut' + person, function () { return gpDienst(hass, 'get_measurements', { config_entry_id: person, start: st.start.toISOString() }); });
+        zeilen = gpTageswerte(((s.response && s.response.people) || []).reduce(function (l, p) { return l.concat(p.measurements || []); }, []), cfg.feld, gpBlutFaktor(hass, id, cfg.feld));
+      }
+    } catch (e) { /* Quelle nicht erreichbar: Langzeitstatistik zeigen */ }
+    return { meta: d.meta[id] || null, zeilen: zeilen, alle: d.alle };
+  });
+}
+
+// Ein Diagramm im Zeitraum der Seite. Ohne Werte ist es unsichtbar, die Zeitraum-Karte nennt es dann.
+class GesundheitVerlaufCard extends GesundheitStatistikCard {
+  static getConfigForm() {
+    const f = GesundheitStatistikCard.getConfigForm();
+    f.schema = f.schema.filter(function (x) { return x.name !== 'days'; }).map(function (x) { return x.name === 'entity' ? { name: 'entity', selector: x.selector } : x; });
+    return f;
+  }
+  get connectedWhileHidden() { return true; }
+  set preview(v) { this._edit = !!v; if (this.stand) gpZeigen(this, this.stand === 'da'); }
+  get gruppe() { return this._roh && this._roh.gruppe; }
+  get titel() { return this._titel || (this._roh && (this._roh.title || this._roh.name)) || this._id || ''; }
+  setConfig(c) {
+    if (!c || !(c.entity || c.messwert || c.uebungen)) throw new Error('Bitte eine Entität wählen');
+    this._roh = c; this._extern = true; this._holZeit = 0;
+    if (this._hass) this._holen();
+  }
+  set hass(hass) {
+    this._hass = hass;
+    if (!this._roh.uebungen && this._id !== gpMesswert(hass, this, this._roh)) this._holZeit = 0;
+    if (Date.now() - this._holZeit > 600000) this._holen();
+  }
+  quellenNeu() { if (this._hass) this.hass = this._hass; if (this.stand === 'da') this._zeichnen(); }
+  connectedCallback() { super.connectedCallback(); gpZeit_.karten.add(this); gpLeistenNeu(); if (this._hass && this._geladen !== gpZeit_.tage) this._holen(); }
+  disconnectedCallback() { super.disconnectedCallback(); gpZeit_.karten.delete(this); gpLeistenNeu(); }
+  zeitraum() { if (this._hass) this._holen(); }
+  async _holen() {
+    this._holZeit = Date.now();
+    const c = this._roh, tage = this._geladen = gpZeit_.tage, lauf = this._lauf = (this._lauf || 0) + 1;
+    let id = this._id = c.uebungen ? this._uebung || gpLies('gp-seite-uebung') || '' : gpMesswert(this._hass, this, c), d;
+    try {
+      if (c.uebungen) {
+        const alle = (await gpStatistik(this._hass, '', tage, {})).alle.filter(function (m) { return /^training:/.test(m.statistic_id) && !/_volumen$/.test(m.statistic_id); });
+        this._namen = alle.map(function (m) { return [m.statistic_id, gpUebung(m)]; }).sort(function (a, b) { return a[1].localeCompare(b[1], 'de'); });
+        if (!this._namen.some(function (n) { return n[0] === id; })) id = (this._namen[0] || [''])[0];
+        this._id = id;
+      }
+      d = id ? await gpStatistik(this._hass, id, tage, c) : { meta: null, zeilen: [] };
+      this._fehler = null;
+    } catch (e) { d = { meta: null, zeilen: [] }; this._fehler = (e && e.message) || String(e); this._holZeit = Date.now() - 540000; }
+    if (lauf !== this._lauf) return;
+    const blut = c.quelle === 'blutwerte', gibt = d.meta || (blut && !isNaN(parseFloat((this._hass.states[id] || {}).state)));
+    this._titel = c.uebungen ? (d.meta ? gpUebung(d.meta) : 'Übung') : c.title || c.name || (d.meta && d.meta.name);
+    this.stand = this._fehler ? 'da' : !gibt ? 'nie' : !d.zeilen.length ? (tage ? 'leer' : 'nie') : !blut && d.meta && d.meta.has_sum && !d.zeilen.some(function (z) { return z.change > 0; }) ? 'null' : 'da';
+    const fehler = this._fehler;
+    GesundheitStatistikCard.prototype.setConfig.call(this, Object.assign({}, c, { entity: id || c.messwert || 'training:', title: this._titel, days: tage }));
+    this.vorgeben(this._hass, d.meta || (blut && gibt ? {} : null), d.zeilen, tage);
+    if (fehler) { this._fehler = fehler; this._zeichnen(); }
+    if (c.uebungen) this._auswahl();
+    gpZeigen(this, this.stand === 'da'); gpLeistenNeu();
+  }
+  _auswahl() {
+    const self = this;
+    let sel = this.shadowRoot.querySelector('select.uebung');
+    if (!sel) {
+      sel = document.createElement('select'); sel.className = 'uebung'; sel.setAttribute('aria-label', 'Übung');
+      sel.style.cssText = 'font:inherit;font-size:14px;color:var(--primary-text-color);background:var(--card-background-color);border:1px solid var(--divider-color);border-radius:10px;padding:8px 10px;margin-bottom:8px;width:100%';
+      sel.addEventListener('change', function () { self._uebung = sel.value; gpMerke('gp-seite-uebung', sel.value); self._holen(); });
+      this.shadowRoot.querySelector('.kopf').before(sel);
+    }
+    sel.innerHTML = this._namen.map(function (n) { return '<option value="' + gpEsc(n[0]) + '"' + (n[0] === self._id ? ' selected' : '') + '>' + gpEsc(n[1]) + '</option>'; }).join('');
+  }
+}
+gpDefinieren('gesundheit-verlauf-card', GesundheitVerlaufCard);
+
+// Hülle für Karten mit eigener Darstellung (Dosisverlauf, Training), die den Zeitraum über zeitraum() bekommen
+class GesundheitZeitCard extends HTMLElement {
+  setConfig(c) {
+    if (!c || !c.karte || !c.karte.type) throw new Error('karte fehlt');
+    this._config = c; this._k = null; this.replaceChildren();
+    const self = this, name = c.karte.type.replace('custom:', '');
+    customElements.whenDefined(name).then(function () {
+      if (self._config !== c) return;
+      const k = document.createElement(name);
+      k.setConfig(c.karte); if (k.zeitraum) k.zeitraum(gpZeit_.tage); if (self._hass) k.hass = self._hass;
+      self._k = k; self.style.display = 'block'; self.replaceChildren(k); gpLeistenNeu();
+    });
+  }
+  set hass(h) { this._hass = h; if (this._k) this._k.hass = h; }
+  get gruppe() { return this._config && this._config.gruppe; }
+  zeitraum(t) { if (this._k && this._k.zeitraum) this._k.zeitraum(t); }
+  connectedCallback() { gpZeit_.karten.add(this); this.zeitraum(gpZeit_.tage); gpLeistenNeu(); }
+  disconnectedCallback() { gpZeit_.karten.delete(this); }
+  getCardSize() { return 6; }
+  getGridOptions() { return { columns: 'full' }; }
+}
+gpDefinieren('gesundheit-zeit-card', GesundheitZeitCard);
+
+// Zeitraum für alle Verläufe der Seite und Sprungmarken zu den Bereichen
+class GesundheitZeitraumCard extends HTMLElement {
+  static getStubConfig() { return { gruppen: [] }; }
+  static getConfigForm() { return { schema: [], computeLabel: function () { return ''; } }; }
+  setConfig(c) { this._config = c || {}; if (this.shadowRoot) this.zeichnen(); }
+  set hass(h) { this._hass = h; if (!this.shadowRoot) this.zeichnen(); }
+  getCardSize() { return 2; }
+  getGridOptions() { return { columns: 'full' }; }
+  connectedCallback() { gpZeit_.leisten.add(this); this._ziel = location.hash.slice(1); this._seit = Date.now(); gpLeistenNeu(); }
+  disconnectedCallback() { gpZeit_.leisten.delete(this); }
+  _erste(g) {
+    return Array.from(gpZeit_.karten).filter(function (k) { return k.gruppe === g && !k.hidden && k.isConnected; })
+      .sort(function (a, b) { return a.getBoundingClientRect().top - b.getBoundingClientRect().top; })[0];
+  }
+  _springe(g, sanft) {
+    const k = this._erste(g); if (!k) return;
+    k.style.scrollMarginTop = '120px'; // Platz für Kopfleiste und Überschrift
+    k.scrollIntoView({ block: 'start', behavior: sanft && !matchMedia('(prefers-reduced-motion:reduce)').matches ? 'smooth' : 'auto' });
+  }
+  zeichnen() {
+    const self = this;
+    if (!this.shadowRoot) {
+      this.attachShadow({ mode: 'open' });
+      this.shadowRoot.addEventListener('click', function (ev) {
+        const b = ev.target.closest('button'); if (!b) return;
+        if (b.dataset.g) self._springe(b.dataset.g, true); else gpZeitSetzen(Number(b.dataset.t));
+      });
+    }
+    const karten = Array.from(gpZeit_.karten), namen = function (s) { return Array.from(new Set(karten.filter(function (k) { return k.stand === s; }).map(function (k) { return k.titel; }))).map(gpEsc).join(', '); };
+    const leer = namen('leer'), nie = namen('nie'), null_ = namen('null');
+    const html = '<style>' + GP_KNOPF_CSS + ':host{display:block;container-type:inline-size}.leiste{display:flex;flex-direction:column;gap:10px}.link{font:inherit;background:none;border:0;padding:0;color:var(--primary-text-color);text-decoration:underline;cursor:pointer;min-height:32px}.note{margin:10px 0 0;font-size:13px;color:var(--secondary-text-color)}'
+      + '@container (max-width:600px){.gruppen{flex-wrap:nowrap;overflow-x:auto;scrollbar-width:none}.gruppen button{flex:none}.zeiten button{padding:6px 11px}}</style>'
+      + '<div class="leiste"><div class="zeit zeiten" role="group" aria-label="Zeitraum">' + GP_ZEITEN.map(function (t) { return '<button data-t="' + t + '" aria-pressed="' + (t === gpZeit_.tage) + '">' + gpZeitraum(t) + '</button>'; }).join('') + '</div>'
+      + '<div class="zeit gruppen" role="group" aria-label="Zum Bereich springen">' + (this._config.gruppen || []).filter(function (g) { return self._erste(g.id); }).map(function (g) { return '<button data-g="' + gpEsc(g.id) + '"><ha-icon icon="' + gpEsc(g.icon) + '"></ha-icon>' + gpEsc(g.name) + '</button>'; }).join('') + '</div></div>'
+      + (leer || nie || null_ ? '<p class="note">' + (leer ? 'In diesem Zeitraum keine Werte: ' + leer + '. <button class="link" data-t="0">Alles zeigen</button> ' : '') + (null_ ? 'Durchgehend 0: ' + null_ + '. ' : '') + (nie ? 'Noch nie gemessen: ' + nie + '.' : '') + '</p>' : '');
+    if (html !== this._html) { this._html = html; this.shadowRoot.innerHTML = html; }
+    // Direktlink auf einen Bereich, z. B. /gesundheit-plus/statistik#herz: springen, bis die Diagramme davor geladen sind
+    if (this._ziel && this._ziel !== 'alle' && this.isConnected && Date.now() - this._seit < 6000) this._springe(this._ziel);
+  }
+}
+gpDefinieren('gesundheit-zeitraum-card', GesundheitZeitraumCard);
+
+/* ------------------------------------------------------------------ Bereich */
+// Ein Bereich der Seiten "Medikamente" und "Körper", wie ihn die Integration gerade liefert. Die gespeicherte Seite
+// kennt nur den Namen, deshalb erscheinen neue Medikamente und Messwerte von selbst.
+// bereich: Überschrift eines Abschnitts; diagramm: Titel eines Diagramms; ohne: [Überschriften] = alles andere
+const gpBereiche = new Set();
+let gpSeiten = null, gpSeitenAbo = null;
+function gpSeitenLesen(hass) {
+  if (!gpSeitenAbo) {
+    let warte = null;
+    const neu = function () { clearTimeout(warte); warte = setTimeout(function () { gpSeiten = null; gpQuellenZeit = 0; gpBereiche.forEach(function (k) { k.laden(); }); }, 1500); };
+    gpSeitenAbo = hass.connection.subscribeMessage(neu, { type: 'gesundheit_plus/dashboard/subscribe' }).catch(function () { gpSeitenAbo = null; });
+  }
+  if (!gpSeiten) gpSeiten = Promise.all([hass.callWS({ type: 'gesundheit_plus/dashboard' }), hass.callWS({ type: 'gesundheit_plus/quellen' })]).catch(function (e) { gpSeiten = null; throw e; });
+  return gpSeiten;
+}
+class GesundheitBereichCard extends HTMLElement {
+  static getConfigForm() {
+    return { schema: [{ name: 'bereich', selector: { text: {} } }, { name: 'diagramm', selector: { text: {} } }, { name: 'person', selector: { text: {} } },
+      { name: 'seite', selector: { select: { mode: 'dropdown', options: [{ value: 'medikamente', label: 'Medikamente' }, { value: 'koerper', label: 'Körper' }] } } }],
+    computeLabel: function (s) { return { bereich: 'Bereich (Überschrift, z. B. Bilanz)', diagramm: 'oder Diagramm (Titel)', person: 'Person (leer = angemeldete)', seite: 'Seite' }[s.name]; } };
+  }
+  static getStubConfig() { return { seite: 'medikamente', bereich: 'Bilanz' }; }
+  get connectedWhileHidden() { return true; }
+  set preview(v) { this._edit = !!v; if (this._geladen) this._anwenden(); }
+  setConfig(c) { this._config = c || {}; this._sig = null; if (this._hass) this.laden(); }
+  set hass(h) { const erst = !this._hass; this._hass = h; if (this._k) this._k.hass = h; if (erst) this.laden(); }
+  connectedCallback() { this.style.display = 'block'; gpBereiche.add(this); if (this._hass && this._geladen) this.laden(); }
+  disconnectedCallback() { gpBereiche.delete(this); }
+  getCardSize() { return 6; }
+  getGridOptions() { return { columns: 12, min_columns: 6 }; }
+  async laden() {
+    const c = this._config, lauf = this._lauf = (this._lauf || 0) + 1;
+    let karten = [];
+    try {
+      const r = await gpSeitenLesen(this._hass), personen = r[1].personen, benutzer = (this._hass.user || {}).id;
+      const p = personen.find(function (x) { return c.person ? x.name === c.person : x.user_id === benutzer; }) || (personen.length === 1 ? personen[0] : null);
+      const view = p && r[0].views.find(function (v) { return c.seite === 'koerper' ? v.path === (p.koerper_seite || '').split('/').pop() : v.icon === 'mdi:pill' && v.title === p.name; });
+      const secs = view ? view.sections || [] : [];
+      const graph = function (x) { return x.type === 'statistics-graph' || x.type === 'history-graph'; };
+      if (c.ohne) secs.filter(function (s) { return c.ohne.indexOf(gpUeberschrift(s)) < 0; }).forEach(function (s) { karten = karten.concat(s.cards.filter(function (x) { return !graph(x); })); });
+      else {
+        const s = c.diagramm ? null : secs.find(function (x) { return gpUeberschrift(x) === c.bereich; });
+        karten = s ? s.cards.filter(function (x) { return !graph(x); }) : c.diagramm ? secs.reduce(function (l, x) { return l.concat(x.cards); }, []).filter(function (x) { return graph(x) && x.title === c.diagramm; }) : [];
+      }
+      // Diagramm ohne einen einzigen Messwert weglassen
+      const st = this._hass.states, wert = function (e) { const z = st[e.entity || e]; return z && z.state !== 'unknown' && z.state !== 'unavailable'; };
+      if (c.diagramm) karten = karten.filter(function (x) { return !x.entities || x.entities.some(wert); });
+      if (!karten.some(function (x) { return x.type !== 'heading' && x.type !== 'markdown'; })) karten = [];
+      this._fehler = '';
+    } catch (e) { this._fehler = 'Gesundheit+ antwortet gerade nicht: ' + ((e && e.message) || e); }
+    if (lauf !== this._lauf) return;
+    this._karten = karten; this._geladen = true;
+    await this._anwenden();
+  }
+  async _anwenden() {
+    const da = this._karten.length > 0, c = this._config;
+    const zeigen = da ? this._karten : [{ type: 'markdown', content: this._fehler || (c.ohne ? 'Kommt später ein Messwert dazu, erscheint er hier.' : '„' + (c.diagramm || c.bereich) + '“ hat gerade keinen Inhalt.') }];
+    gpZeigen(this, da || !!this._fehler);
+    const sig = JSON.stringify(zeigen);
+    if (sig === this._sig) return;
+    this._sig = sig;
+    // Halbe Kacheln nebeneinander, alles andere untereinander
+    const stapel = [];
+    zeigen.forEach(function (x) {
+      const halb = x.grid_options && x.grid_options.columns === 6, letzte = stapel[stapel.length - 1];
+      if (!halb) stapel.push(x);
+      else if (letzte && letzte.type === 'grid') letzte.cards.push(x);
+      else stapel.push({ type: 'grid', columns: 2, square: false, cards: [x] });
+    });
+    const helfer = await window.loadCardHelpers();
+    if (sig !== this._sig) return;
+    const k = helfer.createCardElement({ type: 'vertical-stack', cards: stapel });
+    k.hass = this._hass; this._k = k; this.replaceChildren(k);
+  }
+}
+gpDefinieren('gesundheit-bereich-card', GesundheitBereichCard);
 
 // Protokoll der Wiegungen der Körperwaage mit Löschen einzelner Wiegungen,
 // z. B. wenn sich jemand anderes gewogen hat. Der Gewichtseintrag in gesundheit_plus wird mitgelöscht.
@@ -1877,23 +2279,24 @@ gpDefinieren('gesundheit-blutwerte-card', GesundheitBlutwerteCard);
 // Kachel wie die von Home Assistant, aber mit beiden Einheiten für Blutzucker
 class GesundheitBlutzuckerCard extends HTMLElement {
   static getConfigForm() {
-    return { schema: [{ name: 'entity', required: true, selector: { entity: { domain: 'sensor' } } }, { name: 'name', selector: { text: {} } }],
+    return { schema: [{ name: 'entity', selector: { entity: { domain: 'sensor' } } }, { name: 'name', selector: { text: {} } }],
       computeLabel: function (s) { return { entity: 'Entität', name: 'Name' }[s.name]; } };
   }
   static getStubConfig(hass) {
     return { entity: Object.keys(hass.states).find(function (e) { return e.indexOf('sensor.') === 0 && hass.states[e].attributes.device_class === 'blood_glucose_concentration'; }) || '' };
   }
-  setConfig(c) { if (!c || !c.entity) throw new Error('Bitte eine Entität wählen'); this._config = c; this._st = undefined; if (this._hass) this.hass = this._hass; }
+  setConfig(c) { if (!c || !(c.entity || c.messwert)) throw new Error('Bitte eine Entität wählen'); this._config = c; this._st = undefined; if (this._hass) this.hass = this._hass; }
   set hass(hass) {
     this._hass = hass;
-    const st = hass.states[this._config.entity] || null;
+    const id = this._id = gpMesswert(hass, this, this._config), st = hass.states[id] || null;
+    if (!this._config.entity) gpZeigen(this, !!st);
     if (st === this._st) return;
     this._st = st;
-    const v = st ? parseFloat(st.state) : NaN, einheit = st ? st.attributes.unit_of_measurement : '', zweit = gpZuckerZweit(v, einheit);
-    const text = isFinite(v) ? gpZahl(v, einheit === 'mmol/L' ? 1 : 0) + ' ' + einheit : st ? 'Noch kein Wert' : 'Nicht verfügbar';
+    const v = st ? parseFloat(st.state) : NaN, einheit = st ? st.attributes.unit_of_measurement : '', zweit = /blood_glucose|blut_schnitt/.test((this._config.messwert || 'blood_glucose')) ? gpZuckerZweit(v, einheit) : '';
+    const text = isFinite(v) ? (einheit === 'mg/dL' || einheit === 'mmol/L' || !hass.formatEntityState ? gpZahl(v, einheit === 'mmol/L' ? 1 : 0) + ' ' + einheit : hass.formatEntityState(st)) : st ? 'Noch kein Wert' : 'Nicht verfügbar';
     if (!this.shadowRoot) {
       this.attachShadow({ mode: 'open' });
-      const self = this, auf = function () { self.dispatchEvent(new CustomEvent('hass-more-info', { bubbles: true, composed: true, detail: { entityId: self._config.entity } })); };
+      const self = this, auf = function () { self.dispatchEvent(new CustomEvent('hass-more-info', { bubbles: true, composed: true, detail: { entityId: self._id } })); };
       this.addEventListener('click', auf);
       this.addEventListener('keydown', function (ev) { if (ev.key === 'Enter' || ev.key === ' ') { ev.preventDefault(); auf(); } });
     }
@@ -1901,10 +2304,13 @@ class GesundheitBlutzuckerCard extends HTMLElement {
       + 'ha-card:focus-visible{outline:2px solid var(--primary-color);outline-offset:2px}'
       + '.i{flex:none;width:36px;height:36px;border-radius:50%;display:flex;align-items:center;justify-content:center;color:var(--state-icon-color)}'
       + '.t{min-width:0}.n,.w{overflow:hidden;text-overflow:ellipsis;color:var(--primary-text-color)}.n{font-size:14px;font-weight:500;line-height:20px;white-space:nowrap}.w{font-size:12px;line-height:16px}.w span{white-space:nowrap}</style>'
-      + '<ha-card tabindex="0" role="button"><div class="i"><ha-state-icon></ha-state-icon></div><div class="t"><div class="n">' + gpEsc(this._config.name || (st && st.attributes.friendly_name) || this._config.entity)
+      + '<ha-card tabindex="0" role="button"><div class="i"><ha-state-icon></ha-state-icon></div><div class="t"><div class="n">' + gpEsc(this._config.name || (st && st.attributes.friendly_name) || id)
       + '</div><div class="w"><span>' + gpEsc(text) + (zweit ? ' ·</span> <span>' + gpEsc(zweit) : '') + '</span></div></div></ha-card>';
     Object.assign(this.shadowRoot.querySelector('ha-state-icon'), { hass: hass, stateObj: st || undefined });
   }
+  set preview(v) { this._edit = !!v; if (this._hass) { this._st = undefined; this.hass = this._hass; } }
+  get connectedWhileHidden() { return true; }
+  quellenNeu() { if (this._hass) this.hass = this._hass; }
   getCardSize() { return 1; }
   getGridOptions() { return { columns: 6, min_columns: 6, rows: 'auto' }; }
 }
@@ -1914,10 +2320,15 @@ window.customCards = window.customCards || [];
 window.customCards.push({ type: 'gesundheit-faellig-card', name: 'Gesundheit: Jetzt fällig', description: 'Fällige Medikamente einnehmen, verschieben, pausieren; Verpasstes nachtragen' });
 window.customCards.push({ type: 'gesundheit-medikamente-card', name: 'Gesundheit: Medikamente', description: 'Eine Zeile je Medikament mit nächster Einnahme, Dosis ändern und Absetzen' });
 window.customCards.push({ type: 'gesundheit-plan-card', name: 'Gesundheit: Medikationsplan', description: 'Plan zum Ansehen, Drucken und als PDF' });
-window.customCards.push({ type: 'gesundheit-koerper-card', name: 'Gesundheit: Körperkarte', description: 'Gesundheits-Dashboard mit Körperkarte, Medikation und Vitalwerten; Regionen mit einstellbaren Aktionen' });
+window.customCards.push({ type: 'gesundheit-koerper-card', name: 'Gesundheit: Übersicht (alles in einer Karte)', description: 'Gesundheits-Dashboard mit Körperkarte, Medikation und Vitalwerten; Regionen mit einstellbaren Aktionen' });
 window.customCards.push({ type: 'gesundheit-statistik-card', name: 'Gesundheit: Statistik', description: 'Langzeitstatistik mit aktuellem Wert, Veränderung, Spanne, farbigen Zonen und Tabelle' });
 window.customCards.push({ type: 'gesundheit-statistik-seite', name: 'Gesundheit: Statistik-Seite', description: 'Alle Verläufe mit gemeinsamem Zeitraum und Bereichsfilter' });
 window.customCards.push({ type: 'gesundheit-wiegungen-card', name: 'Gesundheit: Wiegungen', description: 'Protokoll der Körperwaage mit Löschen einzelner Wiegungen' });
 window.customCards.push({ type: 'gesundheit-blutwerte-card', name: 'Gesundheit: Blutwerte', description: 'Protokoll des Blutmessgeräts mit Löschen einzelner Messungen' });
 window.customCards.push({ type: 'gesundheit-blutzucker-card', name: 'Gesundheit: Blutzucker', description: 'Blutzucker in mg/dL und mmol/L' });
+[['koerperkarte', 'Körperkarte', 'Körper zum Antippen, zeigt Schmerzen je Region'], ['koerperdaten', 'Körperdaten', 'Gewicht, BMI, Waage und Blutwerte'], ['region', 'Ausgewählte Region', 'Werte und Schmerz der angetippten Region eintragen'],
+  ['tagebuch', 'Schmerz-Tagebuch', 'Verlauf und Tage'], ['vitalwerte', 'Vitalwerte', 'Puls, Blutdruck, Schlaf, Schritte vom Handy'], ['bedarf', 'Bei Bedarf', 'Bedarfsmedikamente mit einem Tippen eintragen'],
+  ['zeitraum', 'Zeitraum', 'Zeitraum für alle Verläufe der Seite'], ['verlauf', 'Verlauf', 'Diagramm, das dem Zeitraum der Seite folgt'], ['bereich', 'Bereich', 'Fertiger Bereich der Seiten Medikamente und Körper, immer aktuell']].forEach(function (k) {
+  window.customCards.push({ type: 'gesundheit-' + k[0] + '-card', name: 'Gesundheit: ' + k[1], description: k[2] });
+});
 console.info('Gesundheit+ ' + GP_VERSION + ' geladen');

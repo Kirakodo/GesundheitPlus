@@ -23,7 +23,7 @@ th{font-weight:500;background:var(--secondary-background-color);font-size:13px}
 `;
 
 class GesundheitPlan extends HTMLElement {
-  setConfig(c) { this._config = c || {}; }
+  setConfig(c) { window.gesundheitPlusHoehe(this, c); this._config = c || {}; }
   getCardSize() { return 10; }
   getGridOptions() { return { columns: 'full' }; }
   connectedCallback() { this._neu = () => this._laden(); window.addEventListener('gesundheit-dosis', this._neu); if (this._hass) this._laden(); }

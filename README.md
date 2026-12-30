@@ -52,6 +52,16 @@ Ohne HACS: Ordner `custom_components/gesundheit_plus` nach `/config/custom_compo
 1. **Einstellungen → Dashboards → Dashboard hinzufügen**.
 2. Unter **Community-Dashboards** auf **Gesundheit+** tippen und als Adresse `gesundheit-plus` eintragen.
 
+#### Karten verschieben, ändern oder ausblenden
+
+Das Dashboard baut sich von selbst auf. Willst du es selbst anordnen:
+
+1. Dashboard öffnen, oben rechts auf den Stift tippen.
+2. Auf **⋮ → Kontrolle übernehmen** tippen und bestätigen. Das ist nur einmal nötig.
+3. Danach öffnet der Stift den normalen Bearbeiten-Modus von Home Assistant: Karten ziehen, unter **Layout** die Größe ändern, unter **Sichtbarkeit** ausblenden oder löschen.
+
+Neue Medikamente und Messwerte erscheinen weiterhin von selbst in ihren Karten. Neue Karten aus späteren Versionen fügst du über **Karte hinzufügen** selbst ein, sie heißen „Gesundheit: …“. Zurück zum automatischen Aufbau: im Bearbeiten-Modus **⋮ → Raw-Konfigurationseditor**, alles durch `strategy: {type: custom:gesundheit-plus}` ersetzen.
+
 Hat das Dashboard eine andere Adresse, trage sie beim Eintrag der Person unter **Konfigurieren → Dashboard-Adresse** ein. Dann öffnet auch die Mess-Erinnerung die richtige Seite.
 
 | | |
@@ -143,7 +153,7 @@ Without HACS: copy the folder `custom_components/gesundheit_plus` to `/config/cu
 1. **Settings → Devices & services → Add integration → Gesundheit+ → Person**. Choose name, user and phone.
 2. On the entry of the person choose **Add medication**, **Add on-demand medication** or **Add measurement**.
 3. Pain diary, repetitions and escalation: **Configure** on the entry of the person.
-4. Dashboard: **Settings → Dashboards → Add dashboard → Gesundheit+** (under community dashboards), URL `gesundheit-plus`.
+4. Dashboard: **Settings → Dashboards → Add dashboard → Gesundheit+** (under community dashboards), URL `gesundheit-plus`. To arrange the cards yourself: pencil, then **⋮ → Take control** (once). After that the normal edit mode of Home Assistant moves, resizes and hides every card. To go back, replace everything in the raw configuration editor with `strategy: {type: custom:gesundheit-plus}`.
 
 If the phone app created a second service after a reinstall, enter its name with a trailing `*`, for example `mobile_app_my_phone*`.
 
