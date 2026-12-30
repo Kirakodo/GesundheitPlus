@@ -145,30 +145,46 @@ function gpEsc(s) {
 /* ------------------------------------------------------------------ Strategie */
 
 let gpAbo = null, gpGezeigt = '', gpConfig = {};
-// Die Einstellungsseite liest ihre Werte selbst; ein Neuladen würde dort Eingaben verwerfen und wartet bis zum Verlassen.
+// Die Einstellungsseite liest ihre Werte selbst; der Hinweis zum Neuladen wartet dort bis zum Verlassen.
 const gpBeimBearbeiten = function () { return /-(verwalten|manage)$/.test(location.pathname); };
 
+// Nie von selbst neu laden: Das würde offene Fenster schließen und Eingaben verwerfen. Stattdessen ein Hinweis mit Knopf.
 let gpSpaeter = false;
-function gpNeuLaden(basis) {
+function gpHinweisNeuLaden(hass, basis) {
   if (gpBasis() !== basis) return;
-  if (!gpBeimBearbeiten()) { location.reload(); return; }
+  if (!gpBeimBearbeiten()) {
+    const de = /^de/.test((hass.locale && hass.locale.language) || hass.language || 'de');
+    document.querySelector('home-assistant').dispatchEvent(new CustomEvent('hass-notification', { detail: {
+      id: 'gesundheit-plus-neu', message: de ? 'Der Aufbau der Seiten von Gesundheit+ hat sich geändert.' : 'The page layout of Gesundheit+ has changed.',
+      action: { text: de ? 'Neu laden' : 'Reload', action: function () { location.reload(); } }, duration: -1, dismissable: true
+    } }));
+    return;
+  }
   if (gpSpaeter) return;
   gpSpaeter = true;
-  window.addEventListener('location-changed', function () {
-    setTimeout(function () { if (!gpBeimBearbeiten() && gpBasis() === basis) location.reload(); }, 0);
-  });
+  const weg = function () {
+    setTimeout(function () {
+      if (gpBeimBearbeiten()) return;
+      window.removeEventListener('location-changed', weg); gpSpaeter = false;
+      gpHinweisNeuLaden(hass, basis);
+    }, 0);
+  };
+  window.addEventListener('location-changed', weg);
 }
 function gpAboStarten(hass, seiten) {
   if (gpAbo || !hass || !hass.connection) return;
   const basis = gpBasis();
-  let warte = null;
-  // Nur neu laden, wenn die Seiten wirklich anders aussehen. Während eine Person nach einer Änderung neu geladen
+  let warte = null, gemeldet = '';
+  // Nur melden, wenn die Seiten wirklich anders aussehen. Während eine Person nach einer Änderung neu geladen
   // wird, fehlt sie kurz: deshalb ein zweites Mal nachsehen.
   const pruefen = async function (nochmal) {
     if (gpBasis() !== basis) return;
     const cfg = await GesundheitPlusStrategy.generate(gpConfig, hass);
-    if (JSON.stringify(cfg) === gpGezeigt) return;
-    if (nochmal) warte = setTimeout(function () { pruefen(false); }, 3000); else gpNeuLaden(basis);
+    const stand = JSON.stringify(cfg);
+    if (stand === gpGezeigt || stand === gemeldet) return;
+    if (nochmal) { warte = setTimeout(function () { pruefen(false); }, 3000); return; }
+    gemeldet = stand; // denselben Stand nur einmal melden
+    gpHinweisNeuLaden(hass, basis);
   };
   const neu = function () { clearTimeout(warte); warte = setTimeout(function () { pruefen(true); }, 1500); };
   gpAbo = hass.connection.subscribeMessage(neu, { type: 'gesundheit_plus/dashboard/subscribe' }).catch(function () { gpAbo = null; });

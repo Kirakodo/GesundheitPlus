@@ -1,5 +1,13 @@
 # Changelog
 
+## 3.3.1
+
+- Das Dashboard lädt sich nicht mehr von selbst neu. Ändert sich der Aufbau der Seiten, zum Beispiel durch eine neue Person oder einen neuen Messwert, erscheint ein Hinweis mit dem Knopf „Neu laden“. Offene Fenster und Eingaben bleiben erhalten.
+
+---
+
+- The dashboard no longer reloads on its own. If the page layout changes, for example after adding a person or a measurement, a notice with a "Reload" button appears. Open dialogs and input are kept.
+
 ## 3.3.0
 
 - Neue Startseite: Fälliges und die nächste Einnahme stehen oben, dazu Körperdaten, Körperkarte, Vitalwerte und Schmerz-Tagebuch in drei Spalten. Am Handy kommt das Wichtigste zuerst.
