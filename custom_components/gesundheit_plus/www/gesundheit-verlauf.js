@@ -129,6 +129,15 @@ const gvPlusTage = (iso, n) => { const d = gvTag(iso); d.setDate(d.getDate() + n
 // Geltende Phase und noch offene Planung eines Medikaments aus der Antwort von dosis_verlauf
 const gvGilt = (m) => m.phasen.find((p) => p.id === m.gilt) || null;
 const gvPlan = (m) => m.phasen.filter((p) => p.umstellen || p.fragen);
+// Alte und neue Dosis können zwei Einträge mit demselben Namen sein. Ruhen alle, zählen nur die mit der zuletzt
+// geltenden Dosis: sonst schaltet "Erinnerungen an" die frühere Dosis ein
+function gvAktuelle(m, eintraege) {
+  const an = eintraege.filter((e) => e.aktiv);
+  if (an.length || eintraege.length < 2) return an.length ? an : eintraege;
+  const p = m && m.phasen.filter((x) => x.art === 'dosis' && !x.umstellen && !x.fragen).pop();
+  const passt = p ? eintraege.filter((e) => p.gaben.some((g) => g.dosis.split(' + ').indexOf(e.dosierung) >= 0 && e.zeiten.indexOf(g.zeit) >= 0)) : [];
+  return passt.length ? passt : eintraege; // unklar: alle mit ihrer Dosis zeigen statt zu raten
+}
 const gvPlanText = (p) => (p.art === 'abgesetzt' ? 'Absetzen geplant ab ' + gvDatum(p.ab) : p.art === 'pause' ? 'Pause geplant ab ' + gvDatum(p.ab) : 'Ab ' + gvDatum(p.ab) + ': ' + gvKurz(p));
 
 async function gvZurueck(hass, name) {
@@ -221,36 +230,44 @@ class GesundheitDosisDialog extends HTMLElement {
       slots.sort((a, b) => (a.zeit < b.zeit ? -1 : 1));
     }
     const text = basis ? basis.tage || '' : '', tage = text ? GV_WOCHE.map((w, i) => (text.split(/[,\s]+/).indexOf(w) >= 0 ? i : -1)).filter((i) => i >= 0) : [0, 1, 2, 3, 4, 5, 6];
-    this._f = { id: p ? p.id : null, art: p ? p.art : o.art || 'dosis', ab: p ? p.ab : this._heute, slots, tage, tageRoh: text.indexOf('/') >= 0 ? text : null, notiz: p ? p.notiz || '' : '', bedarf, um: !p || !p.fragen || p.art !== 'dosis' || p.ab <= this._heute, neu: !p && gilt && gilt.art === 'abgesetzt' };
+    this._f = { weg: [], alt: p, id: p ? p.id : null, art: p ? p.art : o.art || 'dosis', ab: p ? p.ab : this._heute, slots, tage, tageRoh: text.indexOf('/') >= 0 ? text : null, notiz: p ? p.notiz || '' : '', bedarf, um: !p || !p.fragen || p.art !== 'dosis' || p.ab <= this._heute, neu: !p && gilt && gilt.art === 'abgesetzt' };
     this._zeichnen();
   }
-  _gaben() { return this._f.slots.filter((s) => s.dosis.trim()).map((s) => ({ zeit: s.zeit, dosis: s.dosis.trim() })).sort((a, b) => (a.zeit < b.zeit ? -1 : 1)); }
+  // Beim Absetzen lassen sich einzelne Einnahmen wählen; die übrigen laufen als neue Dosis weiter
+  _wahl() { return this._f.bedarf ? [] : this._f.slots.filter((s) => s.dosis.trim() && s.zeit); }
+  // Wer eine laufende Dosis später absetzt oder pausiert, beendet sie: ihr Eintrag bleibt, ein neuer kommt dazu
+  _id() { const f = this._f; return f.alt && f.alt.art === 'dosis' && f.art !== 'dosis' && f.ab > f.alt.ab ? null : f.id; }
+  _teil() { const f = this._f; return f.art === 'abgesetzt' && f.weg.length > 0; }
+  _gaben() { return this._f.slots.filter((s) => s.dosis.trim() && !(this._teil() && this._f.weg.indexOf(s) >= 0)).map((s) => ({ zeit: s.zeit, dosis: s.dosis.trim() })).sort((a, b) => (a.zeit < b.zeit ? -1 : 1)); }
   _tageText() { const f = this._f; return f.tageRoh || (f.tage.length === 7 ? '' : f.tage.map((i) => GV_WOCHE[i]).join(', ')); }
   // Was passiert nach dem Speichern? Gleiche Regeln wie verlauf.py
   _folge() {
     const f = this._f, m = this._m, heute = this._heute, out = [];
     if (!f.ab) return ['Bitte ein Datum wählen.'];
-    const andere = m.phasen.filter((p) => p.id !== f.id), fest = andere.filter((p) => !p.umstellen && !p.fragen);
+    const andere = m.phasen.filter((p) => p.id !== this._id()), fest = andere.filter((p) => !p.umstellen && !p.fragen);
     const tag = f.ab === heute ? 'heute' : f.ab === gvPlusTage(heute, 1) ? 'morgen' : gvDatum(f.ab), spaeter = fest.find((p) => p.ab > f.ab && p.ab <= heute);
     const gaben = this._gaben(), dosis = gaben.map((g) => (g.zeit === 'Bedarf' ? '' : g.zeit + ' Uhr ') + gvDosisText(g.dosis)).join(', ');
-    if (f.art === 'dosis') out.push(gaben.length ? 'Ab ' + tag + ': ' + dosis + (this._tageText() ? ' (' + this._tageText() + ')' : '') : 'Noch keine Dosis eingetragen.');
+    const teil = this._teil(), dosisArt = f.art === 'dosis' || teil, um = teil ? f.ab <= heute : f.um;
+    if (teil) out.push(f.weg.map((s) => s.name + ' (' + s.zeit + ' Uhr)').join(' und ') + (f.weg.length > 1 ? ' entfallen.' : ' entfällt.'));
+    if (dosisArt) out.push(gaben.length ? 'Ab ' + tag + ': ' + dosis + (this._tageText() ? ' (' + this._tageText() + ')' : '') : 'Noch keine Dosis eingetragen.');
     else if (f.art === 'abgesetzt') out.push(f.ab === heute ? 'Ab jetzt keine Einnahme mehr.' : 'Letzter Tag mit Einnahme: ' + gvDatum(gvPlusTage(f.ab, -1)));
     else out.push('Pause ab ' + tag);
     if (spaeter) out.push('Nur ein Eintrag im Verlauf: Seit ' + gvDatum(spaeter.ab) + ' gilt schon etwas Neueres, die Erinnerung bleibt.');
     else if (f.ab > heute) {
-      if (f.art === 'dosis' && f.um) out.push('Am Stichtag stellt sich die Erinnerung von selbst um. Bis dahin bleibt alles wie bisher.');
+      if (dosisArt && um) out.push('Am Stichtag stellt sich die Erinnerung von selbst um. Bis dahin bleibt alles wie bisher.');
       else out.push('Am Stichtag fragt Gesundheit+ nach und erinnert weiter wie bisher, bis du antwortest.');
-    } else if (f.art === 'dosis') { if (!f.bedarf || f.um) out.push(f.um ? (f.bedarf ? 'Die Dosis wird sofort umgestellt.' : 'Die Erinnerung wird sofort umgestellt.') : 'Die Erinnerung bleibt auf der alten Dosis.'); }
+    } else if (dosisArt) { if (!f.bedarf || um) out.push(um ? (f.bedarf ? 'Die Dosis wird sofort umgestellt.' : 'Die Erinnerung wird sofort umgestellt.') : 'Die Erinnerung bleibt auf der alten Dosis.'); }
     else if (!f.bedarf) out.push('Die Erinnerungen hören sofort auf.');
-    const weg = f.art === 'abgesetzt' ? andere.filter((p) => (p.umstellen || p.fragen) && p.ab > f.ab) : [];
+    const weg = f.art === 'abgesetzt' && !teil ? andere.filter((p) => (p.umstellen || p.fragen) && p.ab > f.ab) : [];
     weg.forEach((p) => out.push('Entfällt: ' + gvPlanText(p)));
-    const gleich = !f.id && andere.find((p) => p.ab === f.ab);
+    const gleich = !this._id() && andere.find((p) => p.ab === f.ab);
     if (gleich) out.push('Ersetzt den bisherigen Eintrag für diesen Tag (' + gvKurz(gleich) + ').');
     return out;
   }
   _zeichnen() {
     const f = this._f, n = gvEsc(gvName(this._name)), heute = this._heute, morgen = gvPlusTage(heute, 1), sperre = f.laeuft ? ' disabled' : '';
     const titel = f.id ? 'Eintrag ändern' : f.art === 'abgesetzt' ? 'absetzen' : f.art === 'pause' ? 'pausieren' : f.neu ? 'wieder beginnen' : 'Dosis ändern';
+    const wahl = f.art === 'abgesetzt' ? this._wahl() : [];
     const arten = [['dosis', 'Dosis'], ['abgesetzt', 'Abgesetzt'], ['pause', 'Pause']];
     const slots = f.slots.map((s, i) => '<div class="slot"><span>' + s.name + '</span><input type="time" data-i="' + i + '" data-f="zeit" value="' + gvEsc(s.zeit) + '" aria-label="' + s.name + ' Uhrzeit"><input type="text" data-i="' + i + '" data-f="dosis" maxlength="60" value="' + gvEsc(s.dosis) + '" placeholder="entfällt" aria-label="' + s.name + ' Dosis"></div>').join('');
     const h = '<div><h2 id="t">' + n + ': ' + titel + '</h2>' + gvStoff(this._m) + '</div>'
@@ -258,7 +275,9 @@ class GesundheitDosisDialog extends HTMLElement {
       + (f.art !== 'dosis' ? '' : f.bedarf ? '<label class="feld">Dosis je Einnahme<input type="text" data-i="0" data-f="dosis" maxlength="60" value="' + gvEsc(f.slots[0].dosis) + '"></label>'
         : '<div class="gruppe">Neue Dosis<div class="slots">' + slots + '</div>Leere Dosis = Einnahme entfällt.</div>'
           + (f.tageRoh ? '<div class="grau">Tage: ' + gvEsc(f.tageRoh) + '</div>' : '<div class="gruppe">Wochentage<div class="tage" role="group" aria-label="Wochentage">' + GV_WOCHE.map((w, i) => '<button type="button" data-a="tag" data-i="' + i + '" aria-pressed="' + (f.tage.indexOf(i) >= 0) + '">' + w + '</button>').join('') + '</div></div>'))
-      + '<div class="gruppe">' + (f.art === 'abgesetzt' ? 'Erster Tag ohne Einnahme' : 'Gilt ab') + '<div class="datum"><button type="button" data-a="ab" data-v="' + heute + '" aria-pressed="' + (f.ab === heute) + '">Heute</button><button type="button" data-a="ab" data-v="' + morgen + '" aria-pressed="' + (f.ab === morgen) + '">Morgen</button><input type="date" data-f="ab" value="' + gvEsc(f.ab) + '" aria-label="Datum"></div></div>'
+      + (wahl.length > 1 ? '<div class="gruppe">Was absetzen?<div class="reihe" role="group" aria-label="Was absetzen?"><button type="button" data-a="weg" aria-pressed="' + !f.weg.length + '">Alles</button>'
+        + wahl.map((s) => '<button type="button" data-a="weg" data-i="' + f.slots.indexOf(s) + '" aria-pressed="' + (f.weg.indexOf(s) >= 0) + '">' + gvEsc(s.name + ' ' + s.zeit) + '</button>').join('') + '</div></div>' : '')
+      + '<div class="gruppe">' + (f.art === 'abgesetzt' ? (f.weg.length ? 'Erster Tag ohne diese Einnahme' : 'Erster Tag ohne Einnahme') : 'Gilt ab') + '<div class="datum"><button type="button" data-a="ab" data-v="' + heute + '" aria-pressed="' + (f.ab === heute) + '">Heute</button><button type="button" data-a="ab" data-v="' + morgen + '" aria-pressed="' + (f.ab === morgen) + '">Morgen</button><input type="date" data-f="ab" value="' + gvEsc(f.ab) + '" aria-label="Datum"></div></div>'
       + '<label class="feld">Notiz (freiwillig)<input type="text" data-f="notiz" maxlength="500" value="' + gvEsc(f.notiz) + '" placeholder="z. B. vom Arzt angeordnet"></label>'
       + (f.art === 'dosis' ? '<label class="haken">' + (f.bedarf ? 'Dosis in der Liste mit umstellen' : 'Erinnerung mit umstellen') + '<input type="checkbox" role="switch" class="schalter" data-f="um"' + (f.um ? ' checked' : '') + '></label>' : '')
       + '<div class="folge" aria-live="polite">' + this._folgeHtml() + '</div>'
@@ -279,21 +298,26 @@ class GesundheitDosisDialog extends HTMLElement {
     const b = ev.target.closest('button'), f = this._f; if (!b || b.disabled) return;
     const a = b.dataset.a;
     if (a === 'abbrechen') this._d.close();
-    else if (a === 'art') { f.art = b.dataset.v; f.fehler = null; this._zeichnen(); }
-    else if (a === 'ab') { f.ab = b.dataset.v; this._zeichnen(); }
+    else if (a === 'art') { f.art = b.dataset.v; f.weg = []; if (f.alt && f.alt.art === 'dosis' && f.alt.id === this._m.gilt) f.ab = f.art === 'dosis' ? f.alt.ab : this._heute; f.fehler = null; this._zeichnen(); }
+    else if (a === 'weg') {
+      const s = f.slots[b.dataset.i], n = this._wahl().length;
+      f.weg = !s ? [] : f.weg.indexOf(s) >= 0 ? f.weg.filter((x) => x !== s) : f.weg.concat(s).sort((x, y) => (x.zeit < y.zeit ? -1 : 1));
+      if (f.weg.length === n) f.weg = []; // alle einzeln gewählt ist dasselbe wie "Alles"
+      this._zeichnen();
+    } else if (a === 'ab') { f.ab = b.dataset.v; this._zeichnen(); }
     else if (a === 'tag') { const i = +b.dataset.i; f.tage = f.tage.indexOf(i) >= 0 ? f.tage.filter((x) => x !== i) : f.tage.concat(i).sort(); this._zeichnen(); }
     else if (a === 'loeschen') { if (f.sicher) this._senden('dosis_loeschen', { id: f.id }, 'Eintrag gelöscht'); else { f.sicher = true; this._zeichnen(); } }
   }
   _speichern() {
     const f = this._f; if (!f || f.laeuft) return;
-    const gaben = this._gaben();
-    f.fehler = !f.ab ? 'Bitte ein Datum wählen.' : f.art !== 'dosis' ? null : !gaben.length ? 'Bitte eine Dosis eintragen. Zum Beenden gibt es „Absetzen“.' : gaben.some((g) => !g.zeit) ? 'Bitte eine Uhrzeit eintragen.' : new Set(gaben.map((g) => g.zeit)).size !== gaben.length ? 'Zwei Einnahmen haben dieselbe Uhrzeit.' : !f.tage.length && !f.bedarf ? 'Bitte mindestens einen Wochentag wählen.' : null;
+    const gaben = this._gaben(), teil = this._teil(), art = teil ? 'dosis' : f.art;
+    f.fehler = !f.ab ? 'Bitte ein Datum wählen.' : art !== 'dosis' ? null : !gaben.length ? 'Bitte eine Dosis eintragen. Zum Beenden gibt es „Absetzen“.' : gaben.some((g) => !g.zeit) ? 'Bitte eine Uhrzeit eintragen.' : new Set(gaben.map((g) => g.zeit)).size !== gaben.length ? 'Zwei Einnahmen haben dieselbe Uhrzeit.' : !f.tage.length && !f.bedarf ? 'Bitte mindestens einen Wochentag wählen.' : null;
     if (f.fehler) { this._zeichnen(); return; }
-    const d = { name: this._name, ab: f.ab, art: f.art, notiz: f.notiz, umstellen: f.art === 'dosis' ? f.um : true };
-    if (f.art === 'dosis') { d.gaben = gaben; d.tage = f.bedarf ? '' : this._tageText(); }
-    if (f.id) d.id = f.id;
+    const d = { name: this._name, ab: f.ab, art, notiz: f.notiz, umstellen: teil ? f.ab <= this._heute : art === 'dosis' ? f.um : true }; // geplantes Absetzen fragt am Stichtag nach
+    if (art === 'dosis') { d.gaben = gaben; d.tage = f.bedarf ? '' : this._tageText(); }
+    if (this._id()) d.id = f.id;
     const wann = f.ab > this._heute ? ' ab ' + gvDatum(f.ab) + ' geplant' : '';
-    this._senden('dosis_eintragen', d, { dosis: wann ? 'neue Dosis' + wann : 'Dosis geändert', abgesetzt: wann ? 'Absetzen' + wann : 'abgesetzt', pause: wann ? 'Pause' + wann : 'pausiert' }[f.art]);
+    this._senden('dosis_eintragen', d, (teil ? f.weg.map((s) => s.name).join(' und ') + ' ' : '') + { dosis: wann ? 'neue Dosis' + wann : 'Dosis geändert', abgesetzt: wann ? 'Absetzen' + wann : 'abgesetzt', pause: wann ? 'Pause' + wann : 'pausiert' }[f.art]);
   }
   async _senden(dienst, daten, text) {
     const f = this._f, name = this._name, hass = this._hass;
@@ -307,7 +331,7 @@ class GesundheitDosisDialog extends HTMLElement {
 if (!customElements.get('gesundheit-dosis-dialog')) customElements.define('gesundheit-dosis-dialog', GesundheitDosisDialog);
 function gvOeffnen(hass, name, o) { const d = document.createElement('gesundheit-dosis-dialog'); document.body.append(d); d.oeffnen(hass, name, o); }
 
-window.gesundheitPlus = { dosis: gvOeffnen, dienst: gvDienst, fehler: gvFehler, melden: gvMelden, esc: gvEsc, datum: gvDatum, kurz: gvKurz, dosisText: gvDosisText, name: gvName, stoff: gvStoff, gilt: gvGilt, plan: gvPlan, planText: gvPlanText,
+window.gesundheitPlus = { dosis: gvOeffnen, dienst: gvDienst, fehler: gvFehler, melden: gvMelden, esc: gvEsc, datum: gvDatum, kurz: gvKurz, dosisText: gvDosisText, name: gvName, stoff: gvStoff, gilt: gvGilt, aktuelle: gvAktuelle, plan: gvPlan, planText: gvPlanText,
   fragen: gvFragen, zurueck: gvZurueckHtml, klick: gvKlick, knoepfe: gvKnoepfe, css: GV_CSS, dialogCss: GV_DIALOG_CSS, bedarf: GV_BEDARF };
 
 const GV_DOSIS_CSS = GV_CSS + `

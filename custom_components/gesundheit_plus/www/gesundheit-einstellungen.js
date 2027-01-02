@@ -58,7 +58,7 @@ summary{cursor:pointer;padding:12px 0;font-size:14px;color:var(--secondary-text-
 @container (max-width:640px){
 .reiter{flex-wrap:nowrap;overflow-x:auto;scrollbar-width:none}.reiter button{flex:none}
 .zeile{grid-template-columns:minmax(0,1fr) auto auto;gap:0 8px}.zeile .name{grid-area:1/1}.zeile .dosis{grid-area:2/1}.zeile .wann{grid-area:3/1}.zeile>input{grid-row:1/4;grid-column:2}.zeile>button{grid-row:1/4;grid-column:3}
-.zeile.b{grid-template-columns:minmax(0,1fr) auto}.zeile.b>button{grid-column:2}}
+.zeile .ohne{display:none}.zeile.b{grid-template-columns:minmax(0,1fr) auto}.zeile.b>button{grid-column:2}}
 @media (prefers-reduced-motion:reduce){.schalter,.schalter::after{transition:none}}
 `;
 
@@ -185,7 +185,7 @@ class GesundheitEinstellungen extends HTMLElement {
 
   _medikamente() {
     const L = this._p.medikamente;
-    const alt = (m) => !m.aktiv && (L.some((x) => x.name === m.name && x.aktiv) || (this._phase(m.name) || {}).art === 'abgesetzt');
+    const alt = (m) => !m.aktiv && (window.gesundheitPlus.aktuelle(this._verlauf[m.name], L.filter((x) => x.name === m.name)).indexOf(m) < 0 || (this._phase(m.name) || {}).art === 'abgesetzt');
     const G = window.gesundheitPlus, gezeigt = new Set();
     // Fragen, Planung und Rückgängig einmal je Medikament, auch wenn alte und neue Dosis zwei Einträge sind
     const zusatz = (m) => {
@@ -200,7 +200,8 @@ class GesundheitEinstellungen extends HTMLElement {
       const p = this._phase(m.name);
       const wann = m.aktiv ? m.zeiten.join(', ') + ' · ' + geTage(m.wochentage) : alt(m) ? (p && p.art === 'abgesetzt' ? 'abgesetzt seit ' + geDatum(p.ab) : 'frühere Dosis') : 'Erinnerungen aus' + (p && p.art === 'pause' ? ' seit ' + geDatum(p.ab) : '');
       return '<div class="eintrag"><div class="zeile"><span class="name">' + geEsc(m.name) + window.gesundheitPlus.stoff(m) + '</span><span class="werte dosis">' + geEsc(geDosis(m.dosierung)) + '</span><span class="grau wann">' + geEsc(wann) + '</span>'
-        + this._schalter('data-s="aktiv" data-id="' + m.id + '"', m.aktiv, 'Erinnerungen für ' + m.name + ' ' + m.dosierung) + this._stift(m) + '</div>' + zusatz(m) + this._offen(m.id) + '</div>';
+        // Eine frühere Dosis hat keinen Schalter: neu beginnen geht über das Formular mit Dosis und Datum
+        + (alt(m) ? '<span class="ohne"></span>' : this._schalter('data-s="aktiv" data-id="' + m.id + '"', m.aktiv, 'Erinnerungen für ' + m.name + ' ' + m.dosierung)) + this._stift(m) + '</div>' + zusatz(m) + this._offen(m.id) + '</div>';
     };
     const jetzt = L.filter((m) => !alt(m)), frueher = L.filter(alt);
     return this._kopf('Medikamente', 'Neues Medikament', false)

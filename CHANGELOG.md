@@ -1,5 +1,17 @@
 # Changelog
 
+## 3.4.0
+
+- Absetzen geht jetzt auch für einzelne Einnahmen: im Formular „Absetzen“ zum Beispiel nur „Abends 20:00“ wählen. Die übrigen laufen unverändert weiter.
+- Behoben: Gab es zu einem Medikament noch einen Eintrag mit der früheren Dosis, konnte der Schalter „Erinnerungen“ nach dem Ausschalten diese frühere Dosis wieder einschalten. Der Schalter gehört jetzt immer zur zuletzt geltenden Dosis, frühere Dosen haben keinen Schalter mehr.
+- Wird eine laufende Dosis über „Eintrag ändern“ abgesetzt oder pausiert, bleibt ihr Eintrag im Dosisverlauf stehen
+
+---
+
+- You can now stop a single intake: choose for example only "20:00" in the "Absetzen" form. The other intakes continue unchanged.
+- Fixed: if an entry with the previous dose still existed, the reminder switch could turn that previous dose back on after switching reminders off. The switch now always belongs to the dose that applied last, and previous doses no longer have a switch.
+- Stopping or pausing a running dose through "Eintrag ändern" keeps its entry in the dose history
+
 ## 3.3.1
 
 - Das Dashboard lädt sich nicht mehr von selbst neu. Ändert sich der Aufbau der Seiten, zum Beispiel durch eine neue Person oder einen neuen Messwert, erscheint ein Hinweis mit dem Knopf „Neu laden“. Offene Fenster und Eingaben bleiben erhalten.

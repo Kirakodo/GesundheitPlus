@@ -69,11 +69,11 @@ class GesundheitMedikamente extends HTMLElement {
       const dran = an.find((m) => m.stand === 'due' || m.stand === 'snoozed') || an.find((m) => m.bestaetigbar);
       const naechste = an.map((m) => m.naechste).filter(Boolean).sort()[0];
       const stand = an.length ? (an.find((m) => ['due', 'snoozed', 'missed'].indexOf(m.stand) >= 0) || an[0]).stand : 'paused';
-      return { name, alle, an, v, stand, dran, naechste, zurueck: alle.find((m) => m.zuruecknehmbar), ab: !an.length && g && g.art === 'abgesetzt' ? g.ab : null };
+      return { name, alle, an, zeigen: GM.aktuelle(v, alle), v, stand, dran, naechste, zurueck: alle.find((m) => m.zuruecknehmbar), ab: !an.length && g && g.art === 'abgesetzt' ? g.ab : null };
     }).sort((a, b) => (a.naechste || '9').localeCompare(b.naechste || '9') || a.name.localeCompare(b.name, 'de'));
   }
   _zeile(x, i) {
-    const z = GM_ZUSTAND[x.stand] || GM_ZUSTAND.scheduled, auf = this._auf === x.name, zeigen = x.an.length ? x.an : x.alle.slice(0, 1);
+    const z = GM_ZUSTAND[x.stand] || GM_ZUSTAND.scheduled, auf = this._auf === x.name, zeigen = x.zeigen;
     const dosis = zeigen.map((m) => GM.dosisText(m.dosierung) + ' · ' + m.zeiten.join(', ')).join('  |  ');
     const w = x.naechste ? gmWann(x.naechste) : null;
     const plan = x.v ? GM.plan(x.v).filter((p) => p.ab > this._heute).map((p) => '<div class="planung"><ha-icon icon="mdi:calendar-clock"></ha-icon>' + GM.esc(GM.planText(p)) + '</div>').join('') : '';
@@ -90,7 +90,7 @@ class GesundheitMedikamente extends HTMLElement {
     if (d) h += '<div class="reihe"><button class="voll" data-a="nehmen" data-id="' + d.id + '"' + n + '><ha-icon icon="mdi:check"></ha-icon>' + (offen ? 'Einnehmen' : 'Schon genommen') + '</button><button data-a="auslassen" data-id="' + d.id + '"' + n + '><ha-icon icon="mdi:skip-next"></ha-icon>Auslassen</button></div>';
     if (x.zurueck) h += '<div class="zurueck"><span>Gerade ' + (x.zurueck.stand === 'skipped' ? 'ausgelassen' : 'bestätigt') + '.</span><button data-a="undo" data-id="' + x.zurueck.id + '"' + n + '><ha-icon icon="mdi:undo"></ha-icon>Zurücknehmen</button></div>';
     if (x.v) h += '<div class="reihe">' + GM.knoepfe(x.v, this._laeuft) + '</div>' + GM.zurueck(x.v);
-    if (!x.ab) (x.an.length ? x.an : x.alle.slice(0, 1)).forEach((m) => { h += '<label class="opt"><span>Erinnerungen' + (x.an.length > 1 ? ' (' + GM.esc(GM.dosisText(m.dosierung)) + ')' : '') + '</span><input type="checkbox" role="switch" class="schalter" data-s="' + m.id + '"' + n + (m.aktiv ? ' checked' : '') + '></label>'; });
+    if (!x.ab) x.zeigen.forEach((m) => { h += '<label class="opt"><span>Erinnerungen' + (x.zeigen.length > 1 ? ' (' + GM.esc(GM.dosisText(m.dosierung)) + ')' : '') + '</span><input type="checkbox" role="switch" class="schalter" data-s="' + m.id + '"' + n + (m.aktiv ? ' checked' : '') + '></label>'; });
     return h + '<div class="reihe"><button data-a="verlauf"><ha-icon icon="mdi:chart-timeline"></ha-icon>Dosisverlauf</button></div>';
   }
   _zeichnen() {

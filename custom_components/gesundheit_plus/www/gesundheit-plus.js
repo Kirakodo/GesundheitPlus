@@ -506,6 +506,7 @@ class GesundheitFaelligCard extends HTMLElement {
         med_id: geraet && geraet.identifiers && geraet.identifiers[0] ? geraet.identifiers[0][1] : null,
         name: a.medication,
         dosis: a.dosage || '',
+        zeiten: a.times || [],
         status: st.state,
         geplant: a.scheduled,
         snooze: a.snoozed_until,
@@ -648,7 +649,12 @@ class GesundheitFaelligCard extends HTMLElement {
     const faellig = meds.filter(function (m) { return m.status === 'due' || m.status === 'snoozed'; });
     const phasen = this._phasen || {};
     // Pausierte Einträge, die abgesetzt sind oder durch eine neue Dosis ersetzt wurden
-    const istAlt = function (m) { return (phasen[m.name] && phasen[m.name].art === 'abgesetzt') || meds.some(function (x) { return x.name === m.name && !x.pausiert; }); };
+    const verlaufe = this._medis || {};
+    const istAlt = function (m) {
+      if (phasen[m.name] && phasen[m.name].art === 'abgesetzt') return true;
+      const gleiche = meds.filter(function (x) { return x.name === m.name; }).map(function (x) { return { id: x.id, aktiv: !x.pausiert, dosierung: x.dosis, zeiten: x.zeiten }; });
+      return window.gesundheitPlus ? !window.gesundheitPlus.aktuelle(verlaufe[m.name], gleiche).some(function (x) { return x.id === m.id; }) : gleiche.some(function (x) { return x.aktiv; });
+    };
     const alleP = meds.filter(function (m) { return m.pausiert; });
     const frueher = alleP.filter(istAlt), pausiert = alleP.filter(function (m) { return !istAlt(m); });
     const offen = this._offen || {};
@@ -737,7 +743,7 @@ class GesundheitFaelligCard extends HTMLElement {
       frueher.forEach(function (m) {
         const p = phasen[m.name], ab = p && p.art === 'abgesetzt';
         h += '<div class="med"><div class="titel"><b>' + gpEsc(m.name) + '</b> <span class="dosis">' + gpEsc(m.dosis) + '</span>' + stoff(m.name) + '<div class="info">'
-          + (ab ? 'abgesetzt seit ' + gpTag(p.ab) : 'ersetzt durch ' + gpEsc(meds.filter(function (x) { return x.name === m.name && !x.pausiert; }).map(function (x) { return x.dosis; }).join(', '))) + '</div></div></div>';
+          + (ab ? 'abgesetzt seit ' + gpTag(p.ab) : !meds.some(function (x) { return x.name === m.name && !x.pausiert; }) ? 'frühere Dosis' : 'ersetzt durch ' + gpEsc(meds.filter(function (x) { return x.name === m.name && !x.pausiert; }).map(function (x) { return x.dosis; }).join(', '))) + '</div></div></div>';
       });
       h += '</details>';
     }
